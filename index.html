@@ -1,0 +1,1130 @@
+<title>Guess the place</title>
+<style>
+/* Plain layout: full-bleed photo; small score bar top-left; map docks bottom-right and fills the screen on reveal. */
+:root {
+  --paper: #fff;  --paper-2: #f3f3f3;  --ink: #111;  --ink-2: #777;  --rule: #ddd;
+  --sea: #fff;  --land: #eee;  --border: #bbb;  --coast: #aaa;  --grat: rgba(0,0,0,0);
+  --accent: #111;  --accent-ink: #fff;  --fix: #d00;
+  --hud: #fff;
+  --bad: #d00;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-data: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #111; --paper-2: #1a1a1a; --ink: #eee; --ink-2: #999; --rule: #333;
+    --sea: #111; --land: #222; --border: #555; --coast: #666; --grat: rgba(0,0,0,0);
+    --accent: #eee; --accent-ink: #111; --fix: #f33; --hud: #111; --bad: #f55;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #111; --paper-2: #1a1a1a; --ink: #eee; --ink-2: #999; --rule: #333;
+  --sea: #111; --land: #222; --border: #555; --coast: #666; --grat: rgba(0,0,0,0);
+  --accent: #eee; --accent-ink: #111; --fix: #f33; --hud: #111; --bad: #f55;
+}
+:root {
+  --fs-sm: 13px; --fs-md: 15px; --fs-lg: 20px;
+  --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px);
+  --gap: 12px;
+}
+
+.pnlm-container{margin:0;padding:0;overflow:hidden;position:relative;cursor:default;width:100%;height:100%;font-family:Helvetica,"Nimbus Sans L","Liberation Sans",Arial,sans-serif;background:#f4f4f4 none repeat;-webkit-user-select:none;-khtml-user-select:none;-moz-user-select:none;-o-user-select:none;-ms-user-select:none;user-select:none;outline:0;line-height:1.4;contain:content}.pnlm-container *{box-sizing:content-box}.pnlm-ui{position:absolute;width:100%;height:100%;z-index:1}.pnlm-grab{cursor:grab;cursor:none 12 8,default}.pnlm-grabbing{cursor:grabbing;cursor:none 12 8,default}.pnlm-sprite{background-image:none}.pnlm-container:-moz-full-screen{height:100%!important;width:100%!important;position:static!important}.pnlm-container:-webkit-full-screen{height:100%!important;width:100%!important;position:static!important}.pnlm-container:-ms-fullscreen{height:100%!important;width:100%!important;position:static!important}.pnlm-container:fullscreen{height:100%!important;width:100%!important;position:static!important}.pnlm-render-container{cursor:inherit;position:absolute;height:100%;width:100%}.pnlm-controls{margin-top:4px;background-color:#fff;border:1px solid #999;border-color:rgba(0,0,0,0.4);border-radius:3px;cursor:pointer;z-index:2;-webkit-transform:translateZ(9999px);transform:translateZ(9999px)}.pnlm-control:hover{background-color:#f8f8f8}.pnlm-controls-container{position:absolute;top:0;left:4px;z-index:1}.pnlm-zoom-controls{width:26px;height:52px}.pnlm-zoom-in{width:100%;height:50%;position:absolute;top:0;border-radius:3px 3px 0 0}.pnlm-zoom-out{width:100%;height:50%;position:absolute;bottom:0;background-position:0 -26px;border-top:1px solid #ddd;border-top-color:rgba(0,0,0,0.10);border-radius:0 0 3px 3px}.pnlm-fullscreen-toggle-button,.pnlm-orientation-button,.pnlm-hot-spot-debug-indicator{width:26px;height:26px}.pnlm-hot-spot-debug-indicator{position:absolute;top:50%;left:50%;width:26px;height:26px;margin:-13px 0 0 -13px;background-color:rgba(255,255,255,0.5);border-radius:13px;display:none}.pnlm-orientation-button-inactive{background-position:0 -156px}.pnlm-orientation-button-active{background-position:0 -182px}.pnlm-fullscreen-toggle-button-inactive{background-position:0 -52px}.pnlm-fullscreen-toggle-button-active{background-position:0 -78px}.pnlm-panorama-info{position:absolute;bottom:4px;background-color:rgba(0,0,0,0.7);border-radius:0 3px 3px 0;padding-right:10px;color:#fff;text-align:left;display:none;z-index:2;-webkit-transform:translateZ(9999px);transform:translateZ(9999px)}.pnlm-title-box{position:relative;font-size:20px;display:table;padding-left:5px;margin-bottom:3px}.pnlm-author-box{position:relative;font-size:12px;display:table;padding-left:5px}.pnlm-load-box{position:absolute;top:50%;left:50%;width:200px;height:150px;margin:-75px 0 0 -100px;background-color:rgba(0,0,0,0.7);border-radius:3px;text-align:center;font-size:20px;display:none;color:#fff}.pnlm-load-box p{margin:20px 0}.pnlm-lbox{position:absolute;top:50%;left:50%;width:20px;height:20px;margin:-10px 0 0 -10px;display:none}.pnlm-loading{animation-duration:1.5s;-webkit-animation-duration:1.5s;animation-name:pnlm-mv;-webkit-animation-name:pnlm-mv;animation-iteration-count:infinite;-webkit-animation-iteration-count:infinite;animation-timing-function:linear;-webkit-animation-timing-function:linear;height:10px;width:10px;background-color:#fff;position:relative}@keyframes pnlm-mv{from{left:0;top:0}25%{left:10px;top:0}50%{left:10px;top:10px}75%{left:0;top:10px}to{left:0;top:0}}@-webkit-keyframes pnlm-mv{from{left:0;top:0}25%{left:10px;top:0}50%{left:10px;top:10px}75%{left:0;top:10px}to{left:0;top:0}}.pnlm-load-button{position:absolute;top:50%;left:50%;width:200px;height:100px;margin:-50px 0 0 -100px;background-color:rgba(0,0,0,.7);border-radius:3px;text-align:center;font-size:20px;display:table;color:#fff;cursor:pointer}.pnlm-load-button:hover{background-color:rgba(0,0,0,.8)}.pnlm-load-button p{display:table-cell;vertical-align:middle}.pnlm-info-box{font-size:15px;position:absolute;top:50%;left:50%;width:200px;height:150px;margin:-75px 0 0 -100px;background-color:#000;border-radius:3px;display:table;text-align:center;color:#fff;table-layout:fixed}.pnlm-info-box a,.pnlm-author-box a{color:#fff;word-wrap:break-word;overflow-wrap:break-word}.pnlm-info-box p{display:table-cell;vertical-align:middle;padding:0 5px 0 5px}.pnlm-error-msg{display:none}.pnlm-about-msg{font-size:11px;line-height:11px;color:#fff;padding:5px 8px 5px 8px;background:rgba(0,0,0,0.7);border-radius:3px;position:absolute;top:50px;left:50px;display:none;opacity:0;-moz-transition:opacity .3s ease-in-out;-webkit-transition:opacity .3s ease-in-out;-o-transition:opacity .3s ease-in-out;-ms-transition:opacity .3s ease-in-out;transition:opacity .3s ease-in-out;z-index:1}.pnlm-about-msg a:link,.pnlm-about-msg a:visited{color:#fff}.pnlm-about-msg a:hover,.pnlm-about-msg a:active{color:#eee}.pnlm-hotspot-base{position:absolute;visibility:hidden;cursor:default;vertical-align:middle;top:0;z-index:1}.pnlm-hotspot{height:26px;width:26px;border-radius:13px}.pnlm-hotspot:hover{background-color:rgba(255,255,255,0.2)}.pnlm-hotspot.pnlm-info{background-position:0 -104px}.pnlm-hotspot.pnlm-scene{background-position:0 -130px}div.pnlm-tooltip span{visibility:hidden;position:absolute;border-radius:3px;background-color:rgba(0,0,0,0.7);color:#fff;text-align:center;max-width:200px;padding:5px 10px;margin-left:-220px;cursor:default}div.pnlm-tooltip:hover span{visibility:visible}div.pnlm-tooltip:hover span:after{content:'';position:absolute;width:0;height:0;border-width:10px;border-style:solid;border-color:rgba(0,0,0,0.7) transparent transparent transparent;bottom:-20px;left:-10px;margin:0 50%}.pnlm-compass{position:absolute;width:50px;height:50px;right:4px;bottom:4px;border-radius:25px;background-image:none;cursor:default;display:none}.pnlm-world{position:absolute;left:50%;top:50%}.pnlm-face{position:absolute;-webkit-transform-origin:0 0;transform-origin:0 0}.pnlm-dragfix,.pnlm-preview-img{position:absolute;height:100%;width:100%}.pnlm-preview-img{background-size:cover;background-position:center}.pnlm-lbar{width:150px;margin:0 auto;border:#fff 1px solid;height:6px}.pnlm-lbar-fill{background:#fff;height:100%;width:0}.pnlm-lmsg{font-size:12px}.pnlm-fade-img{position:absolute;top:0;left:0}.pnlm-pointer{cursor:pointer}
+
+html { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: inherit; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--paper); color: var(--ink); font: 400 var(--fs-md)/1.4 var(--font-body); }
+button, input, select, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+#app { position: fixed; inset: 0; overflow: hidden; background: var(--paper-2); }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px;
+  border: 1px solid var(--rule); background: var(--paper); color: var(--ink); border-radius: 2px; cursor: pointer; font: 400 var(--fs-md)/1 var(--font-body); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.sm { min-height: 32px; padding: 0 10px; font-size: var(--fs-sm); }
+.plaque { background: var(--hud); border: 1px solid var(--rule); border-radius: 2px; }
+
+/* Stage: the photo */
+#stage { position: absolute; inset: 0; background: var(--paper-2); display: none; }
+[data-screen="round"] #stage, [data-screen="reveal"] #stage { display: block; }
+#pano { position: absolute; inset: 0; }
+#flat { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; background: var(--paper-2); outline-offset: -4px; }
+#flat.drag { cursor: grabbing; }
+#flatImg { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; will-change: transform; }
+.pnlm-container { background: var(--paper-2) !important; font-family: var(--font-body) !important; }
+.pnlm-load-box, .pnlm-about-msg, .pnlm-error-msg { display: none !important; }
+.pnlm-compass.pnlm-controls { display: none !important; }
+#loading, #vError { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; padding: 10px 14px; text-align: center; max-width: min(360px, calc(100% - 32px)); }
+#vError p { margin: 0 0 10px; }
+
+/* HUD */
+#hud { position: absolute; z-index: 6; top: calc(var(--gap) + var(--sat)); left: calc(var(--gap) + var(--sal)); right: calc(var(--gap) + var(--sar));
+  display: none; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none; }
+[data-screen="round"] #hud, [data-screen="reveal"] #hud { display: flex; }
+#hud > * { pointer-events: auto; }
+.hud-left { display: flex; align-items: center; gap: 14px; padding: 6px 12px; min-height: 36px; min-width: 0; }
+.v { font-weight: 700; white-space: nowrap; }
+#hudTimer { padding: 6px 12px; min-height: 36px; display: flex; align-items: center; font-weight: 700; }
+#hudTimer.low { color: var(--bad); }
+
+/* Guess map panel */
+#guess { position: absolute; z-index: 5; right: calc(var(--gap) + var(--sar)); bottom: calc(var(--gap) + var(--sab)); display: none; flex-direction: column;
+  background: var(--hud); border: 1px solid var(--rule); border-radius: 2px; overflow: hidden; }
+[data-screen="round"] #guess, [data-screen="reveal"] #guess { display: flex; }
+.g-head { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 4px; border-bottom: 1px solid var(--rule); }
+.g-tools { display: flex; align-items: center; gap: 4px; }
+.mini-btn { min-height: 24px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 2px; background: transparent; cursor: pointer; font: 400 var(--fs-sm)/1 var(--font-body); }
+.mini-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.sheet-only { display: none; }
+#mapBox { position: relative; width: 300px; height: 200px; background: var(--sea); }
+#guess.expanded #mapBox { width: min(620px, calc(100vw - 2 * var(--gap) - var(--sal) - var(--sar))); height: min(440px, calc(100vh - 210px)); }
+.chart { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+.chart.panning { cursor: grabbing; }
+[data-screen="reveal"] .chart, #smap { cursor: grab; }
+.zoom-btns { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 4px; }
+.zoom-btns button { width: 30px; height: 30px; border: 1px solid var(--rule); border-radius: 2px; background: var(--paper); cursor: pointer; font: 400 18px/1 var(--font-body); }
+.g-foot { padding: 8px; }
+.g-foot .btn { width: 100%; }
+#mapFab { display: none; }
+
+/* Result panel */
+#result { position: absolute; z-index: 5; display: none; left: calc(var(--gap) + var(--sal)); top: calc(56px + var(--sat)); bottom: calc(var(--gap) + var(--sab)); width: 300px;
+  overflow: auto; padding: 14px 16px; flex-direction: column; gap: 10px; }
+[data-screen="reveal"] #result { display: flex; }
+[data-peek] #result, [data-peek] #guess { display: none !important; }
+#result p { margin: 0; }
+.pts-row, .dist-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+#rPts { font-size: var(--fs-lg); font-weight: 700; }
+#rDist { font-size: var(--fs-md); }
+.credit { font-size: 11px; line-height: 1.4; color: var(--ink-2); }
+.credit a { color: var(--ink-2); }
+.thumb { position: relative; display: block; width: 100%; height: 100px; padding: 0; border: 1px solid var(--rule); border-radius: 2px; overflow: hidden; cursor: pointer; background: var(--paper-2); flex: none; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb span { position: absolute; left: 6px; bottom: 6px; padding: 3px 6px; background: var(--paper); border: 1px solid var(--rule); border-radius: 2px; font-size: var(--fs-sm); line-height: 1; }
+#nextBtn { margin-top: auto; flex: none; }
+#peekBar { position: absolute; z-index: 5; display: none; right: calc(var(--gap) + var(--sar)); bottom: calc(var(--gap) + var(--sab)); padding: 8px; gap: 8px; align-items: center; }
+[data-peek] #peekBar { display: flex; }
+[data-screen="round"] #peekBar { display: none !important; }
+#peekBar .pk { font-weight: 700; padding: 0 8px; white-space: nowrap; }
+
+/* Start */
+#start { position: absolute; inset: 0; z-index: 8; display: none; background: var(--paper); }
+[data-screen="boot"] #start, [data-screen="start"] #start { display: block; }
+.start-col { position: absolute; left: 0; top: 0; bottom: 0; width: min(420px, 100%); overflow: auto; padding: calc(24px + var(--sat)) 20px calc(20px + var(--sab)) calc(20px + var(--sal));
+  display: flex; flex-direction: column; gap: 16px; }
+#settings { display: flex; flex-direction: column; gap: 16px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt { position: relative; }
+.opt input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.opt span { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 2px; background: var(--paper); font: 400 var(--fs-md)/1 var(--font-body); }
+.opt input:checked + span { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.opt input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+#startMsg { margin: 0; color: var(--ink-2); }
+#startMsg.err { color: var(--bad); }
+.start-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* Summary */
+#summary { position: absolute; inset: 0; z-index: 8; background: var(--paper); display: none; }
+[data-screen="summary"] #summary { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; }
+.sum-main { overflow: auto; padding: calc(20px + var(--sat)) 20px calc(20px + var(--sab)) calc(20px + var(--sal)); display: flex; flex-direction: column; gap: 14px; }
+.total-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0; }
+#sTotal { font-size: var(--fs-lg); font-weight: 700; }
+.rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.row { display: grid; grid-template-columns: 24px 1fr 64px; gap: 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.row .n, .row .d { color: var(--ink-2); }
+.row .p { font-weight: 700; text-align: right; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+#copyText { width: 100%; font: 400 var(--fs-sm)/1.4 var(--font-body); background: var(--paper); border: 1px solid var(--rule); border-radius: 2px; padding: 8px; resize: none; }
+#copyMsg { margin: 0; min-height: 1.4em; color: var(--ink-2); font-size: var(--fs-sm); }
+.sum-map { position: relative; border-left: 1px solid var(--rule); background: var(--sea); min-height: 0; }
+
+/* Reveal: the map takes over the screen */
+[data-screen="reveal"] #guess { top: calc(56px + var(--sat)); left: calc(2 * var(--gap) + var(--sal) + 300px); right: calc(var(--gap) + var(--sar)); bottom: calc(var(--gap) + var(--sab)); }
+[data-screen="reveal"] #mapBox { width: auto; height: auto; flex: 1; min-height: 0; }
+[data-screen="reveal"] .g-head, [data-screen="reveal"] .g-foot { display: none; }
+
+@media (max-width: 639px) {
+  .hud-left { gap: 10px; padding: 6px 10px; }
+  #guess { left: 0; right: 0; bottom: 0; height: 65%; border-radius: 0; border-bottom: 0; padding-bottom: var(--sab);
+    transform: translateY(105%); visibility: hidden; }
+  [data-sheet] #guess { transform: none; visibility: visible; }
+  #mapBox, #guess.expanded #mapBox { width: auto; height: auto; flex: 1; min-height: 0; }
+  .sheet-only { display: inline-flex; }
+  #mapPin { display: none; }
+  #sheetClose { min-height: 32px; padding: 0 12px; }
+  #mapFab { position: absolute; z-index: 5; display: none; right: calc(var(--gap) + var(--sar)); bottom: calc(var(--gap) + var(--sab)); min-height: 44px; padding: 0 20px; }
+  [data-screen="round"] #mapFab { display: inline-flex; }
+  [data-screen="round"][data-sheet] #mapFab { display: none; }
+  #result { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 52%; border-radius: 0; padding: 12px 16px calc(12px + var(--sab)); gap: 8px; border-bottom: 0; }
+  .thumb { display: none; }
+  #peekBar { left: var(--gap); right: var(--gap); }
+  #peekBar .btn { flex: 1; padding: 0 8px; }
+  [data-screen="reveal"] #guess { top: calc(56px + var(--sat)); left: 0; right: 0; bottom: var(--result-h, 45%); height: auto; border-radius: 0; transform: none; visibility: visible; }
+  [data-screen="summary"] #summary { display: block; overflow: auto; }
+  .sum-main { overflow: visible; padding: calc(16px + var(--sat)) 16px 16px calc(16px + var(--sal)); }
+  .sum-map { height: 340px; border-left: 0; border-top: 1px solid var(--rule); margin-bottom: var(--sab); }
+  .start-col { width: 100%; padding: calc(20px + var(--sat)) 16px calc(16px + var(--sab)) calc(16px + var(--sal)); }
+}
+@media (max-height: 640px) and (min-width: 640px) {
+  #result { gap: 8px; padding: 10px 14px; }
+  .thumb { display: none; }
+}
+</style>
+<div id="app" data-screen="boot">
+  <div id="stage">
+    <div id="pano"></div>
+    <div id="flat" hidden tabindex="0" role="img" aria-label="Photo"><img id="flatImg" alt="" draggable="false"></div>
+  </div>
+  <div id="loading" class="plaque" role="status" hidden><span>Loading</span></div>
+  <div id="vError" class="plaque" role="alert" hidden>
+    <p id="vErrorText">Did not load.</p>
+    <button id="skipBtn" class="btn primary" type="button">Skip</button>
+  </div>
+
+  <header id="hud">
+    <div class="hud-left plaque">
+      <span class="v" id="hudRound">1/5</span>
+      <span class="v" id="hudScore">0</span>
+    </div>
+    <div id="hudTimer" class="plaque" role="timer" aria-label="Time left" hidden>0:00</div>
+  </header>
+
+  <aside id="guess" aria-label="Map">
+    <div class="g-head">
+      <span class="g-tools">
+        <button id="mapPin" class="mini-btn" type="button" aria-pressed="false">Keep open</button>
+        <button id="sheetClose" class="mini-btn sheet-only" type="button" aria-label="Close map">Close</button>
+      </span>
+    </div>
+    <div id="mapBox">
+      <canvas id="gmap" class="chart" role="img" aria-label="Map"></canvas>
+      <div class="zoom-btns">
+        <button id="zIn" type="button" aria-label="Zoom in">+</button>
+        <button id="zOut" type="button" aria-label="Zoom out">&minus;</button>
+      </div>
+    </div>
+    <div class="g-foot"><button id="guessBtn" class="btn primary" type="button" disabled>Guess</button></div>
+  </aside>
+  <button id="mapFab" class="btn primary" type="button" aria-controls="guess">Map</button>
+
+  <section id="result" class="plaque" aria-live="polite" aria-label="Result">
+    <div class="pts-row"><span id="rPts">0</span></div>
+    <div class="dist-row"><span id="rDist">0 km</span></div>
+    <button id="peekBtn" class="thumb" type="button"><img id="rThumb" alt=""><span>Photo</span></button>
+    <p id="rCredit" class="credit"></p>
+    <button id="nextBtn" class="btn primary" type="button">Next</button>
+  </section>
+  <div id="peekBar" class="plaque">
+    <span class="pk" id="pkPts"></span>
+    <button id="backBtn" class="btn sm" type="button">Back</button>
+    <button id="next2Btn" class="btn sm primary" type="button">Next</button>
+  </div>
+
+  <section id="start" aria-label="Start">
+    <div class="start-col">
+      <form id="settings" autocomplete="off">
+        <fieldset id="regionSet" aria-label="Region"><div class="chips" id="regionChips"></div></fieldset>
+        <fieldset id="timerSet" aria-label="Timer"><div class="chips" id="timerChips"></div></fieldset>
+        <div class="start-actions"><button id="startBtn" class="btn primary" type="submit" disabled>Start</button></div>
+      </form>
+      <p id="startMsg" role="status">Loading...</p>
+    </div>
+  </section>
+
+  <section id="summary" aria-label="Results">
+    <div class="sum-main">
+      <p class="total-row"><span id="sTotal">0</span></p>
+      <ol id="sRows" class="rows"></ol>
+      <div class="actions">
+        <button id="againBtn" class="btn primary" type="button">Play again</button>
+        <button id="changeBtn" class="btn" type="button">Settings</button>
+        <button id="copyBtn" class="btn" type="button">Copy</button>
+      </div>
+      <div id="copyFallback" hidden><textarea id="copyText" rows="6" readonly aria-label="Result text"></textarea></div>
+      <p id="copyMsg" role="status"></p>
+    </div>
+    <div class="sum-map"><canvas id="smap" class="chart" role="img" aria-label="Map of rounds"></canvas></div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pannellum/2.5.6/pannellum.js"></script>
+<script>
+(() => {
+'use strict';
+const DATA_URL = new URLSearchParams(location.search).get('data') || 'data/locations.json';
+const ROUNDS = 5, WORLD_D = 14916.9, R_EARTH = 6371, MAX_PTS = 5000;
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/*PURE-START*/
+const rad = (d) => d * Math.PI / 180;
+const deg = (r) => r * 180 / Math.PI;
+function haversine(lat1, lon1, lat2, lon2) {
+  const dp = rad(lat2 - lat1), dl = rad(lon2 - lon1);
+  const a = Math.sin(dp / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dl / 2) ** 2;
+  return 2 * R_EARTH * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+function scorePoints(d, D) {
+  if (d < 0.025) return MAX_PTS;
+  return Math.round(MAX_PTS * Math.exp(-10 * d / D));
+}
+function dms(v, posChar, negChar) {
+  const t = Math.round(Math.abs(v) * 3600 * 10); // tenths of arc-second
+  const d = Math.floor(t / 36000), m = Math.floor((t % 36000) / 600), s = (t % 600) / 10;
+  return d + '°' + m + '′' + s.toFixed(1) + '″' + (v >= 0 ? posChar : negChar);
+}
+function fmtCoords(lat, lon) { return dms(lat, 'N', 'S') + ' ' + dms(lon, 'E', 'W'); }
+function bearing(lat1, lon1, lat2, lon2) {
+  const p1 = rad(lat1), p2 = rad(lat2), dl = rad(lon2 - lon1);
+  const y = Math.sin(dl) * Math.cos(p2);
+  const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+  return (deg(Math.atan2(y, x)) + 360) % 360;
+}
+const POINTS16 = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+function compassPoint(b) { return POINTS16[Math.round(b / 22.5) % 16]; }
+function pad3(b) { return String(Math.round(b) % 360).padStart(3, '0'); }
+const nf = new Intl.NumberFormat('en-US');
+function fmtDist(km) {
+  const mi = km * 0.621371;
+  if (km < 1) return { main: Math.round(km * 1000) + ' m', alt: (mi < 0.1 ? mi.toFixed(2) : mi.toFixed(1)) + ' mi' };
+  if (km < 100) return { main: km.toFixed(1) + ' km', alt: mi.toFixed(1) + ' mi' };
+  return { main: nf.format(Math.round(km)) + ' km', alt: nf.format(Math.round(mi)) + ' mi' };
+}
+function fmtTimer(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function shuffle(a, rnd) {
+  rnd = rnd || Math.random; a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function regionD(locs, region) {
+  if (region === 'World' || locs.length < 2) return WORLD_D;
+  let a = 90, b = -90, c = 180, d = -180;
+  for (const l of locs) { a = Math.min(a, l.lat); b = Math.max(b, l.lat); c = Math.min(c, l.lon); d = Math.max(d, l.lon); }
+  return Math.max(1000, haversine(a, c, b, d));
+}
+/*PURE-END*/
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+};
+const reduceMq = matchMedia('(prefers-reduced-motion: reduce)');
+const phoneMq = matchMedia('(max-width: 639px)');
+const reduced = () => reduceMq.matches;
+
+/* ---------------------------------------------------------------- chart */
+const world = { topo50: null, topo110: null, paths: {}, grat: null, adminP: undefined, cityXY: null, ready: false, land: null, borders: null, coast: null, labels: [], admin1: null, cities: [] };
+const MERC_Y85 = Math.log(Math.tan(Math.PI / 4 + rad(85) / 2));
+// Fixed reference projection: geometry is projected once into Path2D objects here and only scaled per frame.
+const R0 = 1000, WR = 2 * Math.PI * R0, HR = 2 * MERC_Y85 * R0;
+const projR = d3.geoMercator().scale(R0).translate([WR / 2, HR / 2]).precision(0.2);
+function toPath2D(geo) { const p = new Path2D(); d3.geoPath(projR, p)(geo); return p; }
+// Items carry a bounding box (reference coords) so only what is on screen gets drawn.
+function item(geo) {
+  const b = d3.geoPath(projR).bounds(geo);
+  if (!isFinite(b[0][0]) || !isFinite(b[1][0])) return null;
+  return { p: toPath2D(geo), x0: b[0][0], y0: b[0][1], x1: b[1][0], y1: b[1][1] };
+}
+function lineItems(lines, out) {
+  lines.forEach((line) => { for (let i = 0; i < line.length - 1; i += 47) {
+    const seg = line.slice(i, Math.min(i + 48, line.length));
+    if (seg.length > 1) { const it = item({ type: 'LineString', coordinates: seg }); if (it) out.push(it); }
+  } });
+  return out;
+}
+function buildPaths(topo) {
+  const c = topo.objects.countries, land = [];
+  topojson.feature(topo, c).features.forEach((f) => {
+    const g = f.geometry; if (!g) return;
+    (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).forEach((rings) => { const it = item({ type: 'Polygon', coordinates: rings }); if (it) land.push(it); });
+  });
+  return { land, borders: lineItems(topojson.mesh(topo, c, (a, b) => a !== b).coordinates, []), coast: lineItems(topojson.mesh(topo, c, (a, b) => a === b).coordinates, []) };
+}
+function getPaths(level) {
+  if (level === '110' && world.topo110) return world.paths[110] || (world.paths[110] = buildPaths(world.topo110));
+  return world.paths[50] || (world.paths[50] = buildPaths(world.topo50));
+}
+function getGrat() {
+  if (!world.grat) {
+    const mk = (step) => toPath2D(d3.geoGraticule().extent([[-180, -80], [180, 80]]).step([step, step])());
+    world.grat = { minor: mk(10), major: mk(30) };
+  }
+  return world.grat;
+}
+function getAdmin() { if (world.adminP === undefined) world.adminP = world.admin1 ? lineItems(world.admin1.coordinates, []) : null; return world.adminP; }
+
+function prepareWorld(topo, cities, admin1, topo110) {
+  world.topo50 = topo; world.topo110 = topo110 || null;
+  const c = topo.objects.countries;
+  world.land = topojson.feature(topo, c);
+  world.borders = topojson.mesh(topo, c, (a, b) => a !== b);
+  world.coast = topojson.mesh(topo, c, (a, b) => a === b);
+  world.cities = cities || [];
+  world.admin1 = admin1 && admin1.length ? { type: 'MultiLineString', coordinates: admin1.map((flat) => {
+    const l = []; for (let i = 0; i < flat.length; i += 2) l.push([flat[i], flat[i + 1]]); return l; }) } : null;
+  world.labels = [];
+  for (const f of world.land.features) {
+    const g = f.geometry; if (!g) continue;
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+    let best = null, bestA = -1;
+    for (const p of polys) { const poly = { type: 'Polygon', coordinates: p }; const a = d3.geoArea(poly); if (a > bestA) { bestA = a; best = poly; } }
+    if (!best) continue;
+    const bb = d3.geoBounds(best); let span = bb[1][0] - bb[0][0]; if (span < 0) span += 360;
+    const cen = d3.geoCentroid(best);
+    world.labels.push({ name: f.properties.name, pt: cen, span: rad(span), area: bestA });
+  }
+  world.labels.sort((a, b) => b.area - a.area);
+  world.cityXY = new Float64Array(world.cities.length * 2);
+  world.cities.forEach((c, i) => { const p = projR([c[2], c[1]]); world.cityXY[2 * i] = p[0]; world.cityXY[2 * i + 1] = p[1]; });
+  world.labels.forEach((l) => { const p = projR(l.pt); l.X = p[0]; l.Y = p[1]; });
+  world.ready = true;
+}
+
+function createChart(canvas, opts) {
+  opts = opts || {};
+  const ctx = canvas.getContext('2d');
+  const sel = d3.select(canvas);
+  const proj = d3.geoMercator(), proj0 = d3.geoMercator();
+  let w = 0, h = 0, dpr = 1, s0 = 1, Wb = 1, Hb = 1, T = d3.zoomIdentity, inited = false;
+  let home = null, baseDirty = true, raf = 0, touched = false;
+  const st = { mode: 'guess', guess: null, answer: null, progress: 1, line: null, lines: [] };
+  const KMIN = opts.contain ? 0.8 : 1;
+  const zoom = d3.zoom().scaleExtent([KMIN, 600]).filter((e) => (!e.ctrlKey || e.type === 'wheel') && !e.button)
+    .on('start', (e) => { if (e.sourceEvent) touched = true; if (e.sourceEvent && e.sourceEvent.type !== 'wheel') canvas.classList.add('panning'); })
+    .on('zoom', (e) => { T = e.transform; lastZoom = performance.now(); layoutDirty = true; clearTimeout(lt); lt = setTimeout(invalidate, 130); invalidate(); })
+    .on('end', () => canvas.classList.remove('panning'));
+  sel.call(zoom).on('dblclick.zoom', null);
+
+  const pointers = new Set(); let down = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    pointers.add(e.pointerId);
+    if (pointers.size === 1) down = { x: e.clientX, y: e.clientY, multi: false }; else if (down) down.multi = true;
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    pointers.delete(e.pointerId);
+    if (down && !down.multi && e.button === 0 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5 && pointers.size === 0 && opts.onPick) {
+      const r = canvas.getBoundingClientRect();
+      setProj();
+      const ll = proj.invert([e.clientX - r.left, e.clientY - r.top]);
+      if (ll && isFinite(ll[0]) && isFinite(ll[1])) opts.onPick([clamp(ll[0], -180, 180), clamp(ll[1], -85, 85)]);
+    }
+    if (pointers.size === 0) down = null;
+  });
+  canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); down = null; });
+
+  function geom() {
+    s0 = opts.contain ? w / (2 * Math.PI) : Math.max(w / (2 * Math.PI), h / (2 * MERC_Y85));
+    Wb = 2 * Math.PI * s0; Hb = 2 * MERC_Y85 * s0;
+    proj0.scale(s0).translate([Wb / 2, Hb / 2]);
+    zoom.translateExtent([[0, 0], [Wb, Hb]]);
+  }
+  function clampT(t) {
+    const k = clamp(t.k, KMIN, 600);
+    const ax = (v, W, V) => (W * k <= V ? (V - W * k) / 2 : clamp(v, V - W * k, 0));
+    return d3.zoomIdentity.translate(ax(t.x, Wb, w), ax(t.y, Hb, h)).scale(k);
+  }
+  function setProj() {
+    proj.scale(s0 * T.k).translate([T.x + T.k * Wb / 2, T.y + T.k * Hb / 2]);
+  }
+  function apply(t, animate) {
+    if (![t.k, t.x, t.y].every(isFinite)) t = d3.zoomIdentity;
+    t = clampT(t);
+    if (animate && !reduced()) sel.transition().duration(animate).call(zoom.transform, t);
+    else { sel.interrupt(); sel.call(zoom.transform, t); lastZoom = 0; clearTimeout(lt); }
+  }
+  function toT(k, cx, cy) { return d3.zoomIdentity.translate(w / 2 - k * cx, h / 2 - k * cy).scale(k); }
+  function fit(pts, o) {
+    o = o || {};
+    if (!w || !h || !pts.length) return;
+    const ps = pts.map((p) => proj0(p));
+    const x0 = Math.min(...ps.map((p) => p[0])), x1 = Math.max(...ps.map((p) => p[0]));
+    const y0 = Math.min(...ps.map((p) => p[1])), y1 = Math.max(...ps.map((p) => p[1]));
+    const padX = o.padX != null ? o.padX : (o.pad == null ? 60 : o.pad), padY = o.padY != null ? o.padY : (o.pad == null ? 60 : o.pad);
+    const dx = Math.max(x1 - x0, 1e-6), dy = Math.max(y1 - y0, 1e-6);
+    const k = clamp(Math.min(Math.max(w - 2 * padX, 20) / dx, Math.max(h - 2 * padY, 20) / dy), KMIN, o.maxK || 600);
+    apply(toT(k, (x0 + x1) / 2, (y0 + y1) / 2), o.animate);
+  }
+  function worldView() { apply(toT(1, Wb / 2, proj0([0, 18])[1])); }
+  function fitPairs(pairs, o) {
+    if (!w || !h) return;
+    const pts = []; let cross = false;
+    pairs.forEach(([g, a]) => {
+      pts.push(a);
+      if (g) { pts.push(g); const l = lineFor(g, a); if (l) { l.forEach((p, i) => { pts.push(p); if (i && Math.abs(p[0] - l[i - 1][0]) > 180) cross = true; }); } }
+    });
+    const lons = pts.map((p) => p[0]), lats = pts.map((p) => p[1]);
+    const span = Math.max(...lons) - Math.min(...lons);
+    if (span > 200 || cross) {
+      if (home) { const inH = pts.every((p) => p[0] >= home[0][0] && p[0] <= home[1][0] && p[1] >= home[0][1] && p[1] <= home[1][1]); if (inH) { fit(home, { pad: Math.min(w, h) * 0.1, maxK: 80, animate: o.animate }); return; } }
+      apply(toT(KMIN, Wb / 2, proj0([0, 18])[1]), o.animate); return;
+    }
+    fit(pts, o);
+  }
+  function homeView() {
+    if (!home) { const y = proj0([0, 18])[1]; apply(toT(1, Wb / 2, y)); }
+    else fit(home, { pad: Math.min(w, h) * 0.1, maxK: 80 });
+    touched = false;
+  }
+  function measure() {
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    if (!cw || !ch) return;
+    if (cw === w && ch === h && inited) return;
+    let center = null;
+    if (inited && (touched || st.mode !== 'guess')) { setProj(); center = proj.invert([w / 2, h / 2]); if (!center || !isFinite(center[0]) || !isFinite(center[1])) center = null; }
+    w = cw; h = ch; dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        geom();
+    if (!inited || !center) { inited = true; const t = touched; homeView(); if (st.mode !== 'guess') touched = t; }
+    else { const p = proj0(center); apply(toT(T.k, p[0], p[1])); }
+    invalidate();
+  }
+  function invalidate() { baseDirty = true; schedule(); }
+  let tmo = 0;
+  function schedule() { if (raf) return; raf = requestAnimationFrame(frame); if (document.hidden && !tmo) tmo = setTimeout(frame, 150); }
+  function frame() {
+    if (raf) cancelAnimationFrame(raf); clearTimeout(tmo); raf = 0; tmo = 0;
+    if (!w || !h) return;
+    setProj();
+    drawBase(); baseDirty = false;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawOverlay();
+  }
+
+  let style = null, styleDirty = true, layout = null, layoutDirty = true, lastZoom = 0, lt = 0;
+  function refreshStyle() {
+    const css = getComputedStyle(document.documentElement), c = (n) => css.getPropertyValue(n).trim();
+    style = { sea: c('--sea'), land: c('--land'), border: c('--border'), coast: c('--coast'), grat: c('--grat'), paper: c('--paper'), ink: c('--ink'), ink2: c('--ink-2'),
+      fBody: c('--font-body'), fData: c('--font-body'), pin: { muted: c('--ink-2'), paper: c('--paper'), fix: c('--fix'), accent: c('--accent'), onAccent: c('--accent-ink') } };
+    styleDirty = false; layoutDirty = true;
+  }
+  function niceKm(raw) {
+    const p = Math.pow(10, Math.floor(Math.log10(raw)));
+    for (const m of [5, 2, 1]) if (m * p <= raw) return m * p;
+    return p;
+  }
+  function layoutLabels() {
+    const K = T.k * s0 / R0, g = ctx, small = w < 450;
+    const L = { dots: [], cities: [], countries: [] }, rects = [];
+    const hit = (r) => rects.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+    const thr = (small ? 0 : 1) + Math.floor(Math.log2(T.k) * 1.2);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.font = '400 11px ' + style.fBody;
+    const xy = world.cityXY, cs = world.cities;
+    for (let i = 0; i < cs.length; i++) {
+      const city = cs[i]; if (city[3] > thr) break;
+      const X = xy[2 * i], Y = xy[2 * i + 1], sx = X * K + T.x, sy = Y * K + T.y;
+      if (sx < -4 || sy < -4 || sx > w + 4 || sy > h + 4) continue;
+      const tw = g.measureText(city[0]).width;
+      const r = [sx + 4, sy - 7, sx + 8 + tw, sy + 7], dot = [sx - 3, sy - 3, sx + 3, sy + 3];
+      if (hit(dot)) continue;
+      L.dots.push([X, Y, city[3] <= 1 ? 2.6 : 2]); rects.push(dot);
+      if (!hit(r) && r[2] < w) { L.cities.push([X, Y, city[0]]); rects.push(r); }
+    }
+    if (T.k >= 2.5 || (!small && T.k >= 1.6)) {
+      g.font = '400 11px ' + style.fBody;
+      const scale = s0 * T.k;
+      for (const l of world.labels) {
+        if (l.span * scale < 40) continue;
+        const sx = l.X * K + T.x, sy = l.Y * K + T.y;
+        if (sx < 0 || sy < 0 || sx > w || sy > h) continue;
+        const name = l.name, tw = g.measureText(name).width;
+        if (tw > l.span * scale * 0.9) continue;
+        const r = [sx - tw / 2, sy - 7, sx + tw / 2, sy + 7];
+        if (hit(r)) continue;
+        L.countries.push([l.X, l.Y, name]); rects.push(r);
+      }
+      
+    }
+    layout = L; layoutDirty = false;
+  }
+  function drawLabels(g, K) {
+    const L = layout; if (!L) return;
+    const X = (v) => v * K + T.x, Y = (v) => v * K + T.y;
+    g.lineJoin = 'round'; g.textBaseline = 'middle'; g.textAlign = 'start';
+    g.fillStyle = style.ink; g.strokeStyle = style.paper; g.lineWidth = 1.5;
+    for (const d of L.dots) { const x = X(d[0]), y = Y(d[1]); if (x < -4 || y < -4 || x > w + 4 || y > h + 4) continue; g.beginPath(); g.arc(x, y, d[2], 0, 6.283); g.stroke(); g.fill(); }
+    g.font = '400 11px ' + style.fBody; g.lineWidth = 3;
+    for (const c of L.cities) { const x = X(c[0]) + 6, y = Y(c[1]); if (x < -80 || y < -8 || x > w || y > h + 8) continue; g.strokeText(c[2], x, y); g.fillText(c[2], x, y); }
+    if (L.countries.length) {
+      g.font = '400 11px ' + style.fBody;
+      g.fillStyle = style.ink2; g.textAlign = 'center'; g.globalAlpha = 0.85;
+      for (const c of L.countries) { const x = X(c[0]), y = Y(c[1]); if (x < -100 || y < -8 || x > w + 100 || y > h + 8) continue; g.fillText(c[2], x, y); }
+      g.globalAlpha = 1;  g.textAlign = 'start';
+    }
+  }
+  function drawBase() {
+    if (styleDirty || !style) refreshStyle();
+    const g = ctx, k = T.k, K = k * s0 / R0;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = style.sea; g.fillRect(0, 0, w, h);
+    if (!world.ready) return;
+    const P = getPaths(k >= 4 ? '50' : '110'), G = getGrat();
+    g.setTransform(dpr * K, 0, 0, dpr * K, dpr * T.x, dpr * T.y);
+    g.lineJoin = 'round'; g.lineWidth = 1 / K; g.strokeStyle = style.grat;
+    g.stroke(G.minor); g.stroke(G.major); g.stroke(G.major);
+    const vb = [-T.x / K - 2 / K, -T.y / K - 2 / K, (w - T.x) / K + 2 / K, (h - T.y) / K + 2 / K];
+    const vis = (it) => it.x1 >= vb[0] && it.x0 <= vb[2] && it.y1 >= vb[1] && it.y0 <= vb[3];
+    g.fillStyle = style.land; for (const it of P.land) if (vis(it)) g.fill(it.p);
+    if (k >= 3) {
+      const A = getAdmin();
+      if (A) { g.save(); g.strokeStyle = style.border; g.globalAlpha = 0.55; g.lineWidth = 0.7 / K; g.setLineDash([3 / K, 3 / K]); for (const it of A) if (vis(it)) g.stroke(it.p); g.restore(); }
+    }
+    g.strokeStyle = style.border; g.lineWidth = (k > 6 ? 1.1 : 0.7) / K; for (const it of P.borders) if (vis(it)) g.stroke(it.p);
+    g.strokeStyle = style.coast; g.lineWidth = (k > 6 ? 1.3 : 0.9) / K; for (const it of P.coast) if (vis(it)) g.stroke(it.p);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // labels: relayout only once the view has settled
+    const gesturing = performance.now() - lastZoom < 120;
+    if (layoutDirty && (!gesturing || !layout)) layoutLabels();
+    drawLabels(g, K);
+    // scale bar
+    const mid = projR.invert([(w / 2 - T.x) / K, (h / 2 - T.y) / K]);
+    g.textBaseline = 'alphabetic';
+    if (mid) {
+      const kmPx = R_EARTH * Math.cos(rad(clamp(mid[1], -84, 84))) / (s0 * k);
+      const km = niceKm(kmPx * 90), len = km / kmPx, x = 10, y = h - 12;
+      g.lineWidth = 4; g.strokeStyle = style.paper; g.beginPath(); g.moveTo(x, y - 4); g.lineTo(x, y); g.lineTo(x + len, y); g.lineTo(x + len, y - 4); g.stroke();
+      g.strokeStyle = style.ink; g.lineWidth = 1.5; g.stroke();
+      g.font = '400 10px ' + style.fData;
+      const label = km >= 1 ? nf.format(km) + ' km' : Math.round(km * 1000) + ' m';
+      g.strokeStyle = style.paper; g.lineWidth = 3; g.strokeText(label, x, y - 7); g.fillStyle = style.ink; g.fillText(label, x, y - 7);
+    }
+    g.font = '400 9px ' + style.fData; g.textAlign = 'right'; g.fillStyle = style.ink2; g.globalAlpha = 0.9;
+    g.fillText('Natural Earth', w - 6, h - 5); g.globalAlpha = 1; g.textAlign = 'start';
+  }
+
+  function drawPin(g, p, col, ink, small) {
+    const s = small ? 0.7 : 1, x = p[0], y = p[1];
+    g.beginPath(); g.moveTo(x, y);
+    g.bezierCurveTo(x - 3 * s, y - 8 * s, x - 8 * s, y - 11 * s, x - 8 * s, y - 17 * s);
+    g.arc(x, y - 17 * s, 8 * s, Math.PI, 0);
+    g.bezierCurveTo(x + 8 * s, y - 11 * s, x + 3 * s, y - 8 * s, x, y);
+    g.closePath();
+    g.lineWidth = 2.5; g.strokeStyle = ink.paper; g.stroke();
+    g.fillStyle = col; g.fill();
+    g.beginPath(); g.arc(x, y - 17 * s, 3 * s, 0, 6.283); g.fillStyle = ink.onAccent; g.fill();
+  }
+  function drawFix(g, p, ink, r) {
+    const x = p[0], y = p[1];
+    g.beginPath(); g.arc(x, y, r, 0, 6.283);
+    const cross = () => { g.moveTo(x - r - 5, y); g.lineTo(x + r + 5, y); g.moveTo(x, y - r - 5); g.lineTo(x, y + r + 5); };
+    g.lineWidth = 4.5; g.strokeStyle = ink.paper; cross(); g.stroke();
+    g.beginPath(); g.arc(x, y, r, 0, 6.283); g.lineWidth = 2; g.strokeStyle = ink.fix; cross(); g.stroke();
+    g.beginPath(); g.arc(x, y, 1.6, 0, 6.283); g.fillStyle = ink.fix; g.fill();
+  }
+  function drawLine(g, pts, ink, width) {
+    const path = d3.geoPath(proj, g);
+    g.save(); g.lineCap = 'round';
+    g.setLineDash([]); g.lineWidth = width + 2.5; g.strokeStyle = ink.paper; g.globalAlpha = 0.7;
+    g.beginPath(); path({ type: 'LineString', coordinates: pts }); g.stroke();
+    g.globalAlpha = 1; g.setLineDash([7, 5]); g.lineWidth = width; g.strokeStyle = ink.muted;
+    g.beginPath(); path({ type: 'LineString', coordinates: pts }); g.stroke();
+    g.restore();
+  }
+  function lineFor(a, b) {
+    const d = d3.geoDistance(a, b);
+    if (d < 1e-7) return null;
+    const n = clamp(Math.ceil(d * 90), 12, 160), it = d3.geoInterpolate(a, b), pts = [];
+    for (let i = 0; i <= n; i++) pts.push(it(i / n));
+    return pts;
+  }
+  function drawOverlay() {
+    if (styleDirty || !style) refreshStyle();
+    const ink = style.pin;
+    const g = ctx;
+    if (st.mode === 'summary') {
+      st.lines.forEach((L) => {
+        if (L.line) drawLine(g, L.line, ink, 1.6);
+      });
+      st.lines.forEach((L) => {
+        if (L.g) { const p = proj(L.g); if (p) { g.beginPath(); g.arc(p[0], p[1], 4.5, 0, 6.283); g.lineWidth = 2; g.strokeStyle = ink.paper; g.stroke(); g.fillStyle = ink.accent; g.fill(); } }
+        const p = proj(L.a);
+        if (p) {
+          drawFix(g, p, ink, 6);
+          g.font = '400 12px ' + style.fData; g.textBaseline = 'middle';
+          g.lineWidth = 3.5; g.strokeStyle = ink.paper; g.strokeText(String(L.n), p[0] + 11, p[1] - 10);
+          g.fillStyle = ink.fix; g.fillText(String(L.n), p[0] + 11, p[1] - 10);
+        }
+      });
+      return;
+    }
+    if (st.mode === 'reveal' && st.line && st.guess) {
+      const n = st.line.length, upto = Math.max(2, Math.ceil(st.progress * (n - 1)) + 1);
+      drawLine(g, st.line.slice(0, upto), ink, 2);
+    }
+    if (st.guess) { const p = proj(st.guess); if (p) drawPin(g, p, ink.accent, ink); }
+    if (st.answer) { const p = proj(st.answer); if (p) drawFix(g, p, ink, 8); }
+  }
+
+  let rzT = 0;
+  const ro = new ResizeObserver(() => { if (!inited) { measure(); return; } if (canvas.clientWidth === w && canvas.clientHeight === h) return; clearTimeout(rzT); rzT = setTimeout(measure, 120); });
+  ro.observe(canvas);
+  const rerender = () => { styleDirty = true; layoutDirty = true; invalidate(); };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', rerender);
+  new MutationObserver(rerender).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(rerender);
+
+  return {
+    st, invalidate, redraw: schedule, measure,
+    reset(bounds) {
+      sel.interrupt(); home = bounds; touched = false;
+      st.guess = null; st.answer = null; st.line = null; st.lines = []; st.progress = 1; st.mode = 'guess';
+      const cw = canvas.clientWidth, ch = canvas.clientHeight;
+      if (cw && ch) {
+        w = cw; h = ch; dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        geom(); inited = true; homeView();
+      } else inited = false;
+      invalidate();
+    },
+    resetMarkers() { sel.interrupt(); st.guess = null; st.answer = null; st.line = null; st.lines = []; st.progress = 1; st.mode = 'guess'; schedule(); },
+    setGuess(ll) { st.guess = ll; schedule(); },
+    reveal(guess, answer, animateMs) {
+      st.mode = 'reveal'; st.guess = guess; st.answer = answer; st.line = guess ? lineFor(guess, answer) : null;
+      if (guess && animateMs && !reduced()) {
+        const t0 = performance.now(); st.progress = 0;
+        const step = (now) => { st.progress = clamp((now - t0) / animateMs, 0, 1); schedule(); if (st.progress < 1 && st.mode === 'reveal' && st.answer === answer) requestAnimationFrame(step); };
+        requestAnimationFrame(step);
+      } else st.progress = 1;
+      schedule();
+    },
+    summary(lines) {
+      st.mode = 'summary'; st.guess = null; st.answer = null;
+      st.lines = lines.map((L) => ({ g: L.g, a: L.a, n: L.n, line: L.g ? lineFor(L.g, L.a) : null })); schedule();
+    },
+    fit, apply, fitPairs, 
+    zoomBy(f) { if (!w) return; sel.transition().duration(reduced() ? 0 : 180).call(zoom.scaleBy, f); },
+    size: () => [w, h]
+  };
+}
+
+/* ---------------------------------------------------------------- state */
+let DATA = null; const byId = new Map();
+const state = { screen: 'boot', settings: { region: 'World', timer: 0 }, round: 0, ids: [], results: [], pin: null, timeLeft: null, peek: false, D: WORLD_D, sheet: false };
+const app = $('app');
+let gm = null, sm = null;
+
+function snapshot() { return JSON.parse(JSON.stringify(state)); }
+if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(snapshot);
+
+function setScreen(s) {
+  state.screen = s; app.dataset.screen = s;
+  if (s !== 'reveal') { state.peek = false; }
+  syncAttrs();
+}
+function syncAttrs() {
+  if (state.peek) app.setAttribute('data-peek', ''); else app.removeAttribute('data-peek');
+  if (state.sheet) app.setAttribute('data-sheet', ''); else app.removeAttribute('data-sheet');
+  setTimeout(updateResultH, 0);
+}
+function updateResultH() {
+  const r = $('result'); const hh = r.offsetHeight;
+  app.style.setProperty('--result-h', hh && state.screen === 'reveal' ? hh + 'px' : '45%');
+}
+new ResizeObserver(updateResultH).observe($('result'));
+
+/* ---------------------------------------------------------------- locations */
+function regionPool(region) { return DATA.locations.filter((l) => region === 'World' || l.continent === region); }
+function seenSet() { return new Set(store.get('gt.seen', [])); }
+function markSeen(id) { const s = seenSet(); s.add(id); store.set('gt.seen', [...s].slice(-600)); }
+function pickIds(pool, n, exclude) {
+  const ex = new Set(exclude || []);
+  const seen = seenSet();
+  const cand = shuffle(pool.filter((l) => !ex.has(l.id)));
+  const fresh = cand.filter((l) => !seen.has(l.id)), old = cand.filter((l) => seen.has(l.id));
+  if (fresh.length < n) { const s = seenSet(); pool.forEach((l) => s.delete(l.id)); store.set('gt.seen', [...s]); }
+  return fresh.concat(old).slice(0, n).map((l) => l.id);
+}
+const curLoc = () => byId.get(state.ids[state.round]);
+const totalRounds = () => state.ids.length;
+const runningScore = () => state.results.reduce((a, r) => a + r.pts, 0);
+
+/* ---------------------------------------------------------------- viewers */
+let panoViewer = null, photoToken = 0;
+const flat = { el: $('flat'), img: $('flatImg'), iw: 0, ih: 0, cw: 0, ch: 0, s0: 1, z: 1, x: 0, y: 0, ptrs: new Map(), pinch: null, ready: false };
+
+function destroyViewer() {
+  photoToken++;
+  if (panoViewer) { try { panoViewer.destroy(); } catch (e) { /* already gone */ } panoViewer = null; }
+  $('pano').innerHTML = ''; $('pano').hidden = true;
+  flat.el.hidden = true; flat.ready = false; flat.img.removeAttribute('src');
+}
+function showLoading(on) { $('loading').hidden = !on; }
+function showError(msg) {
+  showLoading(false);
+  $('vErrorText').textContent = msg;
+  $('skipBtn').hidden = false;
+  $('vError').hidden = false;
+}
+function loadPhoto(loc, onReady) {
+  destroyViewer();
+  const token = photoToken;
+  $('vError').hidden = true; showLoading(true);
+  const ok = () => { if (token !== photoToken) return; showLoading(false); if (onReady) onReady(); };
+  const fail = (m) => { if (token !== photoToken) return; showError('Did not load.'); };
+  if (loc.pano) {
+    $('pano').hidden = false;
+    const cfg = { type: 'equirectangular', panorama: loc.img, autoLoad: true, showControls: false, hfov: 100, minHfov: 35, maxHfov: 120,
+      mouseZoom: true, compass: loc.heading != null, northOffset: loc.heading != null ? loc.heading : 0, hotSpots: [], pitch: 0, yaw: 0 };
+    if (loc.hfov && loc.hfov < 360) { cfg.haov = loc.hfov; cfg.vaov = loc.hfov * loc.h / loc.w; }
+    try {
+      panoViewer = pannellum.viewer('pano', cfg);
+      panoViewer.on('load', ok);
+      panoViewer.on('error', fail);
+    } catch (e) { fail(e && e.message); }
+  } else {
+    flat.el.hidden = false;
+    flat.img.onload = () => { if (token !== photoToken) return; flat.iw = flat.img.naturalWidth; flat.ih = flat.img.naturalHeight; flat.ready = true; flat.z = 1; flatLayout(true); ok(); };
+    flat.img.onerror = () => fail('');
+    flat.img.src = loc.img;
+  }
+}
+function flatLayout(reset) {
+  if (!flat.ready) return;
+  flat.cw = flat.el.clientWidth; flat.ch = flat.el.clientHeight;
+  if (!flat.cw || !flat.ch) return;
+  flat.s0 = Math.max(flat.cw / flat.iw, flat.ch / flat.ih);
+  if (reset) { flat.x = (flat.cw - flat.iw * flat.s0) / 2; flat.y = (flat.ch - flat.ih * flat.s0) / 2; }
+  flatApply();
+}
+function flatApply() {
+  const s = flat.s0 * flat.z, W = flat.iw * s, H = flat.ih * s;
+  flat.x = W <= flat.cw ? (flat.cw - W) / 2 : clamp(flat.x, flat.cw - W, 0);
+  flat.y = H <= flat.ch ? (flat.ch - H) / 2 : clamp(flat.y, flat.ch - H, 0);
+  const im = flat.img; im.style.width = flat.iw + 'px'; im.style.height = flat.ih + 'px';
+  im.style.transform = 'translate(' + flat.x + 'px,' + flat.y + 'px) scale(' + s + ')';
+}
+function flatZoomAt(nz, px, py) {
+  nz = clamp(nz, 1, 4); const r = nz / flat.z;
+  flat.x = px - (px - flat.x) * r; flat.y = py - (py - flat.y) * r; flat.z = nz; flatApply();
+}
+(function initFlat() {
+  const el = flat.el;
+  const pos = (e) => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  el.addEventListener('pointerdown', (e) => {
+    if (!flat.ready) return;
+    el.setPointerCapture(e.pointerId); flat.ptrs.set(e.pointerId, pos(e)); el.classList.add('drag');
+    if (flat.ptrs.size === 2) { const [a, b] = [...flat.ptrs.values()]; flat.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: flat.z }; }
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!flat.ptrs.has(e.pointerId)) return;
+    const p = pos(e), prev = flat.ptrs.get(e.pointerId); flat.ptrs.set(e.pointerId, p);
+    if (flat.ptrs.size === 1) { flat.x += p[0] - prev[0]; flat.y += p[1] - prev[1]; flatApply(); }
+    else if (flat.ptrs.size === 2 && flat.pinch) {
+      const [a, b] = [...flat.ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      flatZoomAt(flat.pinch.z * d / Math.max(flat.pinch.d, 1), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    }
+  });
+  const up = (e) => { flat.ptrs.delete(e.pointerId); flat.pinch = null; if (!flat.ptrs.size) el.classList.remove('drag'); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('wheel', (e) => { if (!flat.ready) return; e.preventDefault(); const p = pos(e); flatZoomAt(flat.z * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)), p[0], p[1]); }, { passive: false });
+  el.addEventListener('dblclick', (e) => { if (!flat.ready) return; const p = pos(e); flatZoomAt(flat.z > 1.5 ? 1 : 2.5, p[0], p[1]); });
+  el.addEventListener('keydown', (e) => {
+    if (!flat.ready) return;
+    const step = 60, c = [flat.cw / 2, flat.ch / 2];
+    if (e.key === 'ArrowLeft') flat.x += step; else if (e.key === 'ArrowRight') flat.x -= step;
+    else if (e.key === 'ArrowUp') flat.y += step; else if (e.key === 'ArrowDown') flat.y -= step;
+    else if (e.key === '+' || e.key === '=') flatZoomAt(flat.z * 1.25, c[0], c[1]);
+    else if (e.key === '-' || e.key === '_') flatZoomAt(flat.z / 1.25, c[0], c[1]);
+    else return;
+    e.preventDefault(); flatApply();
+  });
+  new ResizeObserver(() => flatLayout(false)).observe(el);
+})();
+
+/* ---------------------------------------------------------------- timer */
+let timerId = 0, deadline = 0;
+function stopTimer() { clearInterval(timerId); timerId = 0; }
+function renderTimer() {
+  const t = $('hudTimer'), on = state.settings.timer > 0 && state.screen === 'round';
+  t.hidden = !on; if (!on) return;
+  const left = state.timeLeft == null ? state.settings.timer : state.timeLeft;
+  t.textContent = fmtTimer(left); t.classList.toggle('low', left <= 10);
+}
+function startTimer(sec) {
+  stopTimer(); if (!state.settings.timer) return;
+  deadline = performance.now() + sec * 1000; state.timeLeft = sec; renderTimer();
+  timerId = setInterval(() => {
+    const left = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+    state.timeLeft = left; renderTimer();
+    if (left <= 0) { stopTimer(); if (state.screen === 'round') finishRound(true); }
+  }, 200);
+}
+
+/* ---------------------------------------------------------------- game flow */
+function renderHud() {
+  $('hudRound').textContent = (state.round + 1) + '/' + totalRounds();
+  $('hudScore').textContent = nf.format(runningScore());
+  renderTimer();
+}
+function homeBounds() {
+  const r = state.settings.region; if (r === 'World') return null;
+  const pool = regionPool(r); if (!pool.length) return null;
+  let a = 90, b = -90, c = 180, d = -180;
+  for (const l of pool) { a = Math.min(a, l.lat); b = Math.max(b, l.lat); c = Math.min(c, l.lon); d = Math.max(d, l.lon); }
+  const padLat = Math.max(4, (b - a) * 0.15), padLon = Math.max(6, (d - c) * 0.15);
+  return [[clamp(c - padLon, -180, 180), clamp(a - padLat, -80, 80)], [clamp(d + padLon, -180, 180), clamp(b + padLat, -80, 80)]];
+}
+function startGame() {
+  const pool = regionPool(state.settings.region);
+  const n = Math.min(ROUNDS, pool.length);
+  if (!n) return;
+  state.ids = pickIds(pool, n); state.round = 0; state.results = []; state.pin = null;
+  state.D = regionD(pool, state.settings.region);
+  store.set('gt.settings', state.settings);
+  beginRound();
+}
+function beginRound(resume) {
+  stopTimer();
+  state.peek = false; state.sheet = false;
+  if (!resume) { state.pin = null; state.timeLeft = null; }
+  setScreen('round');
+  const loc = curLoc(); markSeen(loc.id);
+  renderHud();
+  gm.reset(homeBounds());
+  if (state.pin) gm.setGuess([state.pin.lon, state.pin.lat]);
+  updateGuessUi();
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  loadPhoto(loc, () => {
+    if (state.screen !== 'round') return;
+    if (state.settings.timer) startTimer(resume && state.timeLeft != null ? state.timeLeft : state.settings.timer);
+  });
+  collapseMap();
+}
+function updateGuessUi() {
+  const has = !!state.pin;
+  $('guessBtn').disabled = !has;
+  $('mapFab').classList.toggle('has-pin', has);
+  $('mapFab').textContent = 'Map';
+}
+function onPick(ll) {
+  if (state.screen !== 'round') return;
+  state.pin = { lat: ll[1], lon: ll[0] };
+  gm.setGuess(ll); updateGuessUi();
+}
+function finishRound(timedOut) {
+  if (state.screen !== 'round') return;
+  stopTimer();
+  const loc = curLoc(), pin = state.pin;
+  let dist = null, pts = 0;
+  if (pin) { dist = haversine(pin.lat, pin.lon, loc.lat, loc.lon); pts = scorePoints(dist, state.D); }
+  state.results.push({ id: loc.id, guess: pin ? [pin.lat, pin.lon] : null, dist, pts, timedOut: !!timedOut });
+  state.pin = null; state.sheet = false;
+  setScreen('reveal'); renderHud();
+  renderReveal(true);
+}
+function renderReveal(animate) {
+  const i = state.round, r = state.results[i], loc = byId.get(r.id);
+  $('hudTimer').hidden = true;
+  const pEl = $('rPts'); pEl.textContent = nf.format(r.pts);
+  if (animate && !reduced() && r.pts > 0) {
+    const t0 = performance.now();
+    const step = (now) => { const f = clamp((now - t0) / 700, 0, 1); pEl.textContent = nf.format(Math.round(r.pts * (1 - Math.pow(1 - f, 3)))); if (f < 1 && state.screen === 'reveal') requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+  if (r.dist == null) $('rDist').textContent = '-';
+  else $('rDist').textContent = fmtDist(r.dist).main;
+  const cr = $('rCredit'); cr.textContent = (loc.credit || 'Unknown') + ' · ' + (loc.license || 'see source') + ' · ';
+  if (/^https:\/\//.test(loc.source || '')) { const a = document.createElement('a'); a.href = loc.source; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Panoramax'; cr.appendChild(a); }
+  else cr.appendChild(document.createTextNode('Panoramax'));
+  $('rThumb').src = loc.img;
+  $('rThumb').alt = '';
+  $('nextBtn').textContent = i + 1 >= totalRounds() ? 'Results' : 'Next';
+  $('next2Btn').textContent = $('nextBtn').textContent;
+  $('pkPts').textContent = nf.format(r.pts);
+  const ans = [loc.lon, loc.lat], g = r.guess ? [r.guess[1], r.guess[0]] : null;
+  gm.reveal(g, ans, 900);
+  syncAttrs();
+  setTimeout(() => {
+    if (state.screen !== 'reveal') return;
+    gm.measure();
+    const sz = gm.size(), pd = { padX: Math.max(60, sz[0] * 0.15), padY: Math.max(60, sz[1] * 0.15) };
+    if (g && r.dist >= 0.025) gm.fitPairs([[g, ans]], Object.assign({ maxK: 400, animate: 900 }, pd));
+    else gm.fit([ans], { maxK: 14, animate: 700 });
+  }, 80);
+  if (!state.peek) $('nextBtn').focus({ preventScroll: true });
+}
+function nextRound() {
+  if (state.screen !== 'reveal') return;
+  if (state.round + 1 >= totalRounds()) showSummary(); else { state.round++; beginRound(); }
+}
+function setPeek(on) { state.peek = on; syncAttrs(); if (on) $('backBtn').focus({ preventScroll: true }); else { setTimeout(() => gm.measure(), 30); $('nextBtn').focus({ preventScroll: true }); } }
+
+function bestKey() { return 'gt.best.' + state.settings.region + '.' + state.settings.timer; }
+function showSummary(resume) {
+  stopTimer(); destroyViewer(); showLoading(false); $('vError').hidden = true;
+  setScreen('summary');
+  const n = totalRounds(), max = n * MAX_PTS, total = runningScore();
+  const prev = store.get(bestKey(), null);
+  const isBest = !resume && (prev == null || total > prev);
+  if (isBest) store.set(bestKey(), total);
+  const best = isBest ? total : (prev == null ? total : prev);
+  $('sTotal').textContent = nf.format(total);
+  const rows = $('sRows'); rows.textContent = '';
+  const lines = [];
+  state.results.forEach((r, i) => {
+    const loc = byId.get(r.id), li = document.createElement('li'); li.className = 'row';
+    const mk = (cls, txt) => { const s = document.createElement('span'); s.className = cls; s.textContent = txt; return s; };
+    li.appendChild(mk('n', String(i + 1)));
+    li.appendChild(mk('d', r.dist == null ? '-' : fmtDist(r.dist).main));
+    li.appendChild(mk('p', nf.format(r.pts)));
+    rows.appendChild(li);
+    lines.push({ n: i + 1, a: [loc.lon, loc.lat], g: r.guess ? [r.guess[1], r.guess[0]] : null });
+  });
+  $('copyFallback').hidden = true; $('copyMsg').textContent = '';
+  sm.resetMarkers(); sm.summary(lines);
+  setTimeout(() => { sm.measure(); sm.fitPairs(lines.map((L) => [L.g, L.a]), { padX: Math.max(60, sm.size()[0] * 0.15), padY: Math.max(60, sm.size()[1] * 0.15), maxK: 40 }); }, 80);
+  $('againBtn').focus({ preventScroll: true });
+}
+function resultText() {
+  const n = totalRounds(), total = runningScore();
+  return state.results.map((r) => nf.format(r.pts)).join(' ') + '\nTotal ' + nf.format(total) + ' / ' + nf.format(n * MAX_PTS);
+}
+function copyResult() {
+  const text = resultText(), ta = $('copyText');
+  const fallback = () => { ta.value = text; $('copyFallback').hidden = false; ta.focus(); ta.select(); $('copyMsg').textContent = ''; };
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard');
+    navigator.clipboard.writeText(text).then(() => { $('copyMsg').textContent = 'Copied'; $('copyFallback').hidden = true; }, fallback);
+  } catch (e) { fallback(); }
+}
+function skipLocation() {
+  const pool = regionPool(state.settings.region);
+  const id = pickIds(pool, 1, state.ids)[0];
+  if (!id) { showError('No more locations.'); $('skipBtn').hidden = true; return; }
+  state.ids[state.round] = id; markSeen(id);
+  loadPhoto(curLoc(), () => { if (state.screen === 'round' && state.settings.timer) startTimer(state.settings.timer); });
+}
+function toStart() {
+  stopTimer(); destroyViewer(); showLoading(false); $('vError').hidden = true;
+  setScreen('start'); refreshStart(); showStartBg();
+}
+
+/* ---------------------------------------------------------------- map panel behaviour */
+const guessEl = $('guess');
+let pinned = false, hovering = false, focused = false, kbOpen = false, collapseT = 0;
+function applyExpanded() { guessEl.classList.toggle('expanded', !phoneMq.matches && state.screen === 'round' && (pinned || hovering || focused || kbOpen)); }
+function collapseMap() { kbOpen = false; hovering = guessEl.matches(':hover'); applyExpanded(); }
+guessEl.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { clearTimeout(collapseT); hovering = true; applyExpanded(); } });
+guessEl.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !hovering) { clearTimeout(collapseT); hovering = true; applyExpanded(); } });
+guessEl.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { clearTimeout(collapseT); collapseT = setTimeout(() => { hovering = false; applyExpanded(); }, 300); } });
+guessEl.addEventListener('focusin', () => { focused = true; applyExpanded(); });
+guessEl.addEventListener('focusout', (e) => { if (!guessEl.contains(e.relatedTarget)) { focused = false; applyExpanded(); } });
+$('mapPin').addEventListener('click', () => { pinned = !pinned; $('mapPin').setAttribute('aria-pressed', String(pinned)); $('mapPin').textContent = pinned ? 'Open' : 'Keep open'; applyExpanded(); });
+function setSheet(on) { state.sheet = on; syncAttrs(); if (on) { setTimeout(() => gm.measure(), 50); $('sheetClose').focus({ preventScroll: true }); } else if (document.activeElement && guessEl.contains(document.activeElement)) document.activeElement.blur(); }
+$('mapFab').addEventListener('click', () => setSheet(true));
+$('sheetClose').addEventListener('click', () => setSheet(false));
+$('zIn').addEventListener('click', () => gm.zoomBy(1.8));
+$('zOut').addEventListener('click', () => gm.zoomBy(1 / 1.8));
+phoneMq.addEventListener('change', () => { state.sheet = false; syncAttrs(); applyExpanded(); setTimeout(() => { gm.measure(); sm.measure(); }, 50); });
+
+/* ---------------------------------------------------------------- start screen */
+const TIMERS = [[0, 'Off'], [120, '120 s'], [60, '60 s'], [30, '30 s']];
+const CONTINENTS = ['Europe', 'Asia', 'Africa', 'North America', 'South America', 'Oceania'];
+function availableRegions() {
+  const counts = {}; DATA.locations.forEach((l) => { counts[l.continent] = (counts[l.continent] || 0) + 1; });
+  return [['World', DATA.locations.length]].concat(CONTINENTS.filter((c) => counts[c] >= 5).map((c) => [c, counts[c]]));
+}
+function chip(group, value, label, checked, extra) {
+  const l = document.createElement('label'); l.className = 'opt';
+  const i = document.createElement('input'); i.type = 'radio'; i.name = group; i.value = String(value);
+  i.id = group + '-' + String(value).toLowerCase().replace(/[^a-z0-9]+/g, '-'); i.checked = checked;
+  const s = document.createElement('span'); s.textContent = label;
+  if (extra) { const sm3 = document.createElement('small'); sm3.textContent = extra; s.appendChild(sm3); }
+  l.appendChild(i); l.appendChild(s); return l;
+}
+function refreshStart() {
+  const regs = availableRegions();
+  if (!regs.some((r) => r[0] === state.settings.region)) state.settings.region = 'World';
+  const rc = $('regionChips'); rc.textContent = '';
+  regs.forEach(([r, n]) => rc.appendChild(chip('region', r, r, r === state.settings.region)));
+  const tc = $('timerChips'); tc.textContent = '';
+  TIMERS.forEach(([t, l]) => tc.appendChild(chip('timer', t, l, t === state.settings.timer)));
+  renderBest();
+}
+function readSettings() {
+  const r = document.querySelector('input[name="region"]:checked'), t = document.querySelector('input[name="timer"]:checked');
+  if (r) state.settings.region = r.value; if (t) state.settings.timer = Number(t.value);
+}
+function renderBest() {}
+function showStartBg() {}
+$('settings').addEventListener('change', () => { readSettings(); renderBest(); });
+$('settings').addEventListener('submit', (e) => { e.preventDefault(); readSettings(); startGame(); });
+
+/* ---------------------------------------------------------------- events */
+$('guessBtn').addEventListener('click', () => { if (state.pin) finishRound(false); });
+$('nextBtn').addEventListener('click', nextRound);
+$('next2Btn').addEventListener('click', nextRound);
+$('peekBtn').addEventListener('click', () => setPeek(true));
+$('backBtn').addEventListener('click', () => setPeek(false));
+$('skipBtn').addEventListener('click', skipLocation);
+$('againBtn').addEventListener('click', startGame);
+$('changeBtn').addEventListener('click', toStart);
+$('copyBtn').addEventListener('click', copyResult);
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = e.target && e.target.closest ? e.target.closest('button,a,input,select,textarea,[contenteditable]') : null;
+  if (e.key === 'Escape') {
+    if (state.sheet) setSheet(false); else if (state.screen === 'reveal' && state.peek) setPeek(false);
+    else { pinned = false; $('mapPin').setAttribute('aria-pressed', 'false'); $('mapPin').textContent = 'Keep open'; collapseMap(); }
+    return;
+  }
+  if (tag) return;
+  if (e.key === ' ' || e.key === 'Enter') {
+    if (state.screen === 'round' && state.pin) { e.preventDefault(); finishRound(false); }
+    else if (state.screen === 'reveal') { e.preventDefault(); nextRound(); }
+  } else if ((e.key === 'm' || e.key === 'M') && state.screen === 'round') {
+    if (phoneMq.matches) setSheet(!state.sheet); else { kbOpen = !kbOpen; applyExpanded(); }
+  }
+});
+
+/* ---------------------------------------------------------------- boot */
+async function getJSON(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }
+function restore(snap) {
+  const ok = snap && Array.isArray(snap.ids) && snap.ids.length && snap.ids.every((id) => byId.has(id)) && ['round', 'reveal', 'summary'].includes(snap.screen);
+  if (!ok) return false;
+  Object.assign(state, { settings: snap.settings || state.settings, round: snap.round || 0, ids: snap.ids, results: snap.results || [], pin: snap.pin || null, timeLeft: snap.timeLeft == null ? null : snap.timeLeft, D: snap.D || WORLD_D });
+  refreshStart();
+  if (snap.screen === 'summary' && state.results.length) showSummary(true);
+  else if (snap.screen === 'reveal' && state.results[state.round]) {
+    state.peek = false; setScreen('reveal'); renderHud(); loadPhoto(curLoc()); renderReveal(false); if (snap.peek) setPeek(true);
+  } else { state.results.length = Math.min(state.results.length, state.round); beginRound(true); }
+  return true;
+}
+async function start(snap) {
+  snap = snap && Object.keys(snap).length ? snap : null;
+  gm = createChart($('gmap'), { onPick });
+  sm = createChart($('smap'), { contain: true });
+  const saved = store.get('gt.settings', null);
+  if (saved && typeof saved === 'object') { state.settings.region = saved.region || 'World'; state.settings.timer = Number(saved.timer) || 0; }
+  setScreen('boot'); $('startBtn').disabled = true;
+  try {
+    const [loc, topo, cities, admin1, topo110] = await Promise.all([
+      getJSON(DATA_URL), getJSON('data/countries-50m.json'), getJSON('data/cities.json').catch(() => []), getJSON('data/admin1.json').catch(() => null), getJSON('data/countries-110m.json').catch(() => null)]);
+    DATA = loc; DATA.locations = (loc.locations || []).filter((l) => l && l.img && isFinite(l.lat) && isFinite(l.lon));
+    DATA.locations.forEach((l) => byId.set(l.id, l));
+    prepareWorld(topo, cities, admin1, topo110);
+    setTimeout(() => { getPaths('50'); getAdmin(); getGrat(); }, 1200);
+  } catch (e) {
+    const m = $('startMsg'); m.className = 'err'; m.textContent = 'Did not load.';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = 'Reload'; b.style.marginLeft = '12px'; b.addEventListener('click', () => location.reload()); m.appendChild(b);
+    return;
+  }
+  if (!DATA.locations.length) { $('startMsg').className = 'err'; $('startMsg').textContent = 'No locations.'; return; }
+  gm.invalidate(); sm.invalidate();
+  $('startMsg').textContent = ''; $('startMsg').className = '';
+  setScreen('start'); refreshStart(); $('startBtn').disabled = false;
+  if (!restore(snap)) showStartBg();
+}
+if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
+else start((window.claude && window.claude.hot && window.claude.hot.data) || {});
+})();
+</script>

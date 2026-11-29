@@ -1,0 +1,1096 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guess the place</title>
+<style>
+/* Layout: full-bleed Street View; HUD floats at the top; the guess map docks bottom-right (above Google's terms links) and takes over on reveal. */
+:root {
+  --paper: #fff; --paper-2: #fff; --ink: #111; --ink-2: #777; --rule: #ddd;
+  --accent: #111; --accent-ink: #fff; --bad: #d00;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #111; --paper-2: #111; --ink: #eee; --ink-2: #999; --rule: #333;
+    --accent: #eee; --accent-ink: #111; --bad: #f55;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #111; --paper-2: #111; --ink: #eee; --ink-2: #999; --rule: #333;
+  --accent: #eee; --accent-ink: #111; --bad: #f55;
+}
+:root {
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs-sm: 13px; --fs-md: 15px; --fs-lg: 20px;
+  --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px);
+  --gap: 12px;
+  --attr: 38px; /* keeps our panels clear of Google's logo and terms links along the bottom edge */
+}
+
+html { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: inherit; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--paper); color: var(--ink); font: 400 var(--fs-md)/1.4 var(--font); }
+button, input, select, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pts { font-weight: 700; }
+
+#app { position: fixed; inset: 0; overflow: hidden; background: var(--paper); }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px;
+  border: 1px solid var(--rule); background: var(--paper); color: var(--ink); border-radius: 2px; cursor: pointer; font: inherit; }
+.btn:hover { border-color: var(--ink); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn:disabled:hover { border-color: var(--rule); }
+.btn.primary:disabled:hover { border-color: var(--accent); }
+.btn.sm { min-height: 32px; padding: 0 10px; font-size: var(--fs-sm); }
+.plaque { background: var(--paper); border: 1px solid var(--rule); border-radius: 2px; }
+
+/* Stage: Street View */
+#stage { position: absolute; inset: 0; background: var(--paper); display: none; }
+[data-screen="round"] #stage, [data-screen="reveal"] #stage { display: block; }
+#pano { position: absolute; inset: 0; }
+/* Fixed view: swallow pointer input over the panorama, but leave Google's logo and terms strip untouched. */
+#lock { position: absolute; left: 0; right: 0; top: 0; bottom: var(--attr); z-index: 2; display: none; touch-action: none; }
+#app[data-move="fixed"] #lock { display: block; }
+#loading { pointer-events: none; }
+#loading, #vError { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; padding: 10px 14px; text-align: center; max-width: min(380px, calc(100% - 32px)); }
+#vError p { margin: 0 0 10px; }
+
+/* HUD */
+#hud { position: absolute; z-index: 6; top: calc(var(--gap) + var(--sat)); left: calc(var(--gap) + var(--sal)); right: calc(var(--gap) + var(--sar));
+  display: none; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px; pointer-events: none; }
+[data-screen="round"] #hud, [data-screen="reveal"] #hud { display: flex; }
+#hud > * { pointer-events: auto; }
+.hud-left { display: flex; align-items: center; gap: 14px; padding: 6px 12px; min-height: 40px; min-width: 0; }
+.hud-right { display: flex; align-items: flex-start; gap: 8px; margin-left: auto; }
+#hudNav { display: none; gap: 6px; padding: 4px; align-items: center; }
+[data-screen="round"][data-move="move"] #hudNav { display: flex; }
+.hud-stat { white-space: nowrap; font-size: var(--fs-lg); }
+#hudTimer { padding: 6px 12px; min-height: 40px; display: flex; align-items: center; font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+#hudTimer.low { color: var(--bad); }
+
+/* Guess map panel */
+#guess { position: absolute; z-index: 5; right: calc(var(--gap) + var(--sar)); bottom: calc(var(--attr) + var(--sab)); display: none; flex-direction: column;
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 2px; overflow: hidden; }
+[data-screen="round"] #guess, [data-screen="reveal"] #guess { display: flex; }
+.g-head { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 4px 6px; border-bottom: 1px solid var(--rule); }
+.g-tools { display: flex; align-items: center; gap: 4px; }
+.mini-btn { min-height: 24px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 2px; background: var(--paper); cursor: pointer; font-size: var(--fs-sm); }
+.mini-btn:hover, .mini-btn[aria-pressed="true"] { border-color: var(--ink); }
+.sheet-only { display: none; }
+#mapBox { position: relative; width: 300px; height: 200px; background: var(--rule); }
+#guess.expanded #mapBox { width: min(620px, calc(100vw - 2 * var(--gap) - var(--sal) - var(--sar))); height: min(440px, calc(100vh - 220px)); }
+.gmap { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--rule); }
+.g-foot { padding: 8px; }
+.g-foot .btn { width: 100%; }
+#mapFab { display: none; }
+
+/* Result panel */
+#result { position: absolute; z-index: 5; display: none; left: calc(var(--gap) + var(--sal)); top: calc(64px + var(--sat)); bottom: calc(var(--attr) + var(--sab)); width: 240px;
+  overflow: auto; padding: 14px; flex-direction: column; gap: 10px; }
+[data-screen="reveal"] #result { display: flex; }
+[data-peek] #result, [data-peek] #guess { display: none !important; }
+#result p { margin: 0; }
+#rPts { font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
+#rDist { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.credit { font-size: var(--fs-sm); color: var(--ink-2); }
+#peekBtn { flex: none; align-self: flex-start; }
+#nextBtn { margin-top: auto; flex: none; }
+#peekBar { position: absolute; z-index: 5; display: none; right: calc(var(--gap) + var(--sar)); bottom: calc(var(--attr) + var(--sab)); padding: 8px; gap: 8px; align-items: center; }
+[data-peek] #peekBar { display: flex; }
+[data-screen="round"] #peekBar { display: none !important; }
+#peekBar .pk { font-weight: 700; padding: 0 8px; white-space: nowrap; }
+
+/* Start */
+#start { position: absolute; inset: 0; z-index: 8; display: none; background: var(--paper); overflow: auto; }
+[data-screen="boot"] #start, [data-screen="start"] #start { display: block; }
+.start-col { width: min(420px, 100%); padding: calc(24px + var(--sat)) 20px calc(20px + var(--sab)) calc(20px + var(--sal)); display: flex; flex-direction: column; gap: 16px; }
+#settings { display: flex; flex-direction: column; gap: 14px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt { position: relative; }
+.opt input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.opt span { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 2px; background: var(--paper); }
+.opt:hover span { border-color: var(--ink); }
+.opt input:checked + span { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.opt input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.hint { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+#startMsg { margin: 0; }
+#startMsg:empty { display: none; }
+#startMsg.err { color: var(--bad); }
+#keyBox { display: flex; flex-direction: column; gap: 8px; }
+.key-row { display: flex; gap: 8px; flex-wrap: wrap; }
+#keyInput { flex: 1 1 200px; min-width: 0; min-height: 32px; padding: 0 10px; background: var(--paper); border: 1px solid var(--rule); border-radius: 2px; font-size: var(--fs-sm); }
+#keySaved { margin: 0; font-size: var(--fs-sm); }
+#keySaved a { color: var(--ink-2); }
+
+/* Summary */
+#summary { position: absolute; inset: 0; z-index: 8; background: var(--paper); display: none; }
+[data-screen="summary"] #summary { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; }
+.sum-main { overflow: auto; padding: calc(24px + var(--sat)) 20px calc(20px + var(--sab)) calc(20px + var(--sal)); display: flex; flex-direction: column; gap: 14px; }
+.total-row { margin: 0; }
+#sTotal { font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
+.rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.row { display: grid; grid-template-columns: 24px 1fr 64px; gap: 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.row .d { color: var(--ink-2); }
+.row .p { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+#copyText { width: 100%; font-size: var(--fs-sm); background: var(--paper); border: 1px solid var(--rule); border-radius: 2px; padding: 8px; resize: none; }
+#copyMsg { margin: 0; min-height: 1.4em; color: var(--ink-2); font-size: var(--fs-sm); }
+.sum-map { position: relative; border-left: 1px solid var(--rule); background: var(--rule); min-height: 0; }
+
+/* Reveal: the map takes over the screen */
+[data-screen="reveal"] #guess { top: calc(64px + var(--sat)); left: calc(2 * var(--gap) + var(--sal) + 240px); right: calc(var(--gap) + var(--sar)); bottom: calc(var(--attr) + var(--sab)); }
+[data-screen="reveal"] #mapBox { width: auto; height: auto; flex: 1; min-height: 0; }
+[data-screen="reveal"] .g-head, [data-screen="reveal"] .g-foot { display: none; }
+
+@media (max-width: 639px) {
+  .hud-left { gap: 10px; padding: 6px 10px; }
+  #hudTimer { padding: 6px 10px; }
+  #hud { top: calc(8px + var(--sat)); }
+  #guess { left: 0; right: 0; bottom: 0; height: 65%; border-radius: 0; border-bottom: 0; padding-bottom: var(--sab);
+    transform: translateY(105%); visibility: hidden; }
+  [data-sheet] #guess { transform: none; visibility: visible; }
+  #mapBox, #guess.expanded #mapBox { width: auto; height: auto; flex: 1; min-height: 0; }
+  .sheet-only { display: inline-flex; }
+  #mapPin { display: none; }
+  .g-head { min-height: 40px; padding-left: 14px; }
+  #sheetClose { min-height: 32px; padding: 0 12px; }
+  #mapFab { position: absolute; z-index: 5; display: none; right: calc(var(--gap) + var(--sar)); bottom: calc(var(--attr) + var(--sab)); min-height: 44px; padding: 0 22px; }
+  [data-screen="round"] #mapFab { display: inline-flex; }
+  [data-screen="round"][data-sheet] #mapFab { display: none; }
+  #mapFab.has-pin::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-ink); margin-left: 8px; }
+  #result { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 52%; border-radius: 0; padding: 12px 16px calc(12px + var(--sab)); gap: 8px; border-bottom: 0; }
+  #peekBar { left: var(--gap); right: var(--gap); }
+  #peekBar .btn { flex: 1; padding: 0 8px; }
+  [data-screen="reveal"] #guess { top: calc(64px + var(--sat)); left: 0; right: 0; bottom: var(--result-h, 45%); height: auto; border-radius: 0; transform: none; visibility: visible; }
+  [data-screen="summary"] #summary { display: block; overflow: auto; }
+  .sum-main { overflow: visible; padding: calc(20px + var(--sat)) 16px 16px calc(16px + var(--sal)); }
+  .sum-map { height: 340px; border-left: 0; border-top: 1px solid var(--rule); margin-bottom: var(--sab); }
+  .start-col { width: 100%; }
+}
+</style>
+</head>
+<body>
+<div id="app" data-screen="boot" data-move="move">
+  <div id="stage">
+    <div id="pano"></div>
+    <div id="lock" aria-hidden="true"></div>
+  </div>
+  <div id="loading" class="plaque" role="status" hidden><span id="loadingText">Loading&hellip;</span></div>
+  <div id="vError" class="plaque" role="alert" hidden>
+    <p id="vErrorText"></p>
+    <button id="retryBtn" class="btn primary" type="button">Retry</button>
+  </div>
+
+  <header id="hud">
+    <div class="hud-left plaque">
+      <span class="hud-stat" id="hudRound">1/5</span>
+      <span class="hud-stat pts" id="hudScore">0</span>
+    </div>
+    <div class="hud-right">
+      <div id="hudNav" class="plaque">
+        <button id="backStartBtn" class="btn sm" type="button">Back to start</button>
+        <button id="undoBtn" class="btn sm" type="button" disabled>Undo</button>
+      </div>
+      <div id="hudTimer" class="plaque" role="timer" aria-label="Time left" hidden>0:00</div>
+    </div>
+  </header>
+
+  <aside id="guess" aria-label="Guess map">
+    <div class="g-head">
+      <span class="g-tools">
+        <button id="mapPin" class="mini-btn" type="button" aria-pressed="false">Keep open</button>
+        <button id="sheetClose" class="mini-btn sheet-only" type="button" aria-label="Close map">Close</button>
+      </span>
+    </div>
+    <div id="mapBox">
+      <div id="gmap" class="gmap" role="application" aria-label="Map. Click or tap to place your guess."></div>
+    </div>
+    <div class="g-foot"><button id="guessBtn" class="btn primary" type="button" disabled>Guess</button></div>
+  </aside>
+  <button id="mapFab" class="btn primary" type="button" aria-controls="guess">Map</button>
+
+  <section id="result" class="plaque" aria-live="polite" aria-label="Round result">
+    <p><span id="rPts">0</span> pts</p>
+    <p id="rDist">0 km</p>
+    <button id="peekBtn" class="btn sm" type="button">Street View</button>
+    <p id="rCredit" class="credit"></p>
+    <button id="nextBtn" class="btn primary" type="button">Next</button>
+  </section>
+  <div id="peekBar" class="plaque">
+    <span class="pk" id="pkPts"></span>
+    <button id="backBtn" class="btn sm" type="button">Result</button>
+    <button id="next2Btn" class="btn sm primary" type="button">Next</button>
+  </div>
+
+  <section id="start" aria-label="Start">
+    <div class="start-col">
+      <div id="keyBox">
+        <div class="key-row" id="keyEdit">
+          <input id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="Google Maps API key" aria-label="Google Maps API key">
+          <button id="keySave" class="btn sm" type="button">Save</button>
+        </div>
+        <p id="keySaved" hidden><a href="#" id="keyForget">Forget key</a></p>
+        <p class="hint" id="keyHelp">Allow referrer <span class="origin-ref">http://localhost:8125</span>/*</p>
+      </div>
+      <p id="startMsg" role="status"></p>
+      <form id="settings" autocomplete="off">
+        <fieldset id="regionSet" aria-label="Region"><div class="chips" id="regionChips"></div></fieldset>
+        <fieldset id="moveSet" aria-label="Movement"><div class="chips" id="moveChips"></div></fieldset>
+        <fieldset id="timerSet" aria-label="Timer"><div class="chips" id="timerChips"></div></fieldset>
+        <div><button id="startBtn" class="btn primary" type="submit" disabled>Start</button></div>
+      </form>
+    </div>
+  </section>
+
+  <section id="summary" aria-label="Results">
+    <div class="sum-main">
+      <p class="total-row"><span id="sTotal">0</span></p>
+      <ol id="sRows" class="rows"></ol>
+      <div class="actions">
+        <button id="againBtn" class="btn primary" type="button">Play again</button>
+        <button id="changeBtn" class="btn" type="button">Settings</button>
+        <button id="copyBtn" class="btn" type="button">Copy</button>
+      </div>
+      <div id="copyFallback" hidden><textarea id="copyText" rows="6" readonly aria-label="Result text"></textarea></div>
+      <p id="copyMsg" role="status"></p>
+    </div>
+    <div class="sum-map" id="sumMap"></div>
+  </section>
+</div>
+
+<script src="config.local.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+(() => {
+'use strict';
+const ROUNDS = 5, WORLD_D = 14916.9, R_EARTH = 6371, MAX_PTS = 5000;
+const MAX_ATTEMPTS = 25, PER_COUNTRY = 8, SV_RADIUS = 50000;
+const KEY_STORE = 'gt.sv.key';
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const SITE = location.origin + location.pathname.replace(/[^/]*$/, '');
+const AUTH_MSG = 'Google rejected the API key. Check that Maps JavaScript API is enabled and the key allows ' + SITE + '*';
+document.querySelectorAll('.origin-ref').forEach((el) => { el.textContent = SITE.replace(/\/$/, ''); });
+
+/* Called by Google's loader when the key is rejected. Must exist before the API script loads. */
+window.gm_authFailure = () => fatal(AUTH_MSG, true);
+
+/*PURE-START*/
+const rad = (d) => d * Math.PI / 180;
+const deg = (r) => r * 180 / Math.PI;
+function haversine(lat1, lon1, lat2, lon2) {
+  const dp = rad(lat2 - lat1), dl = rad(lon2 - lon1);
+  const a = Math.sin(dp / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dl / 2) ** 2;
+  return 2 * R_EARTH * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+function scorePoints(d, D) {
+  if (d < 0.025) return MAX_PTS;
+  return Math.round(MAX_PTS * Math.exp(-10 * d / D));
+}
+function dms(v, posChar, negChar) {
+  const t = Math.round(Math.abs(v) * 3600 * 10); // tenths of arc-second
+  const d = Math.floor(t / 36000), m = Math.floor((t % 36000) / 600), s = (t % 600) / 10;
+  return d + '°' + m + '′' + s.toFixed(1) + '″' + (v >= 0 ? posChar : negChar);
+}
+function fmtCoords(lat, lon) { return dms(lat, 'N', 'S') + ' ' + dms(lon, 'E', 'W'); }
+function bearing(lat1, lon1, lat2, lon2) {
+  const p1 = rad(lat1), p2 = rad(lat2), dl = rad(lon2 - lon1);
+  const y = Math.sin(dl) * Math.cos(p2);
+  const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+  return (deg(Math.atan2(y, x)) + 360) % 360;
+}
+const POINTS16 = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+function compassPoint(b) { return POINTS16[Math.round(b / 22.5) % 16]; }
+function pad3(b) { return String(Math.round(b) % 360).padStart(3, '0'); }
+const nf = new Intl.NumberFormat('en-US');
+function fmtDist(km) {
+  const mi = km * 0.621371;
+  if (km < 1) return { main: Math.round(km * 1000) + ' m', alt: (mi < 0.1 ? mi.toFixed(2) : mi.toFixed(1)) + ' mi' };
+  if (km < 100) return { main: km.toFixed(1) + ' km', alt: mi.toFixed(1) + ' mi' };
+  return { main: nf.format(Math.round(km)) + ' km', alt: nf.format(Math.round(mi)) + ' mi' };
+}
+const TIERS = [
+  [23500, 'Ground truth'], [20000, 'Benchmark'], [15000, 'Triangulated'],
+  [10000, 'Bearing true'], [5000, 'Coastwise'], [0, 'Dead reckoning']
+];
+function ratingFor(total, max) {
+  const t = max > 0 ? total / max * 25000 : 0;
+  for (const [min, name] of TIERS) if (t >= min) return name;
+  return TIERS[TIERS.length - 1][1];
+}
+const BARS = '▁▂▃▄▅▆▇█';
+function barChar(p) { return BARS[clamp(Math.round(p / MAX_PTS * 7), 0, 7)]; }
+function fmtTimer(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+/* Region views (west, south, east, north), also used for the scoring diagonal D. */
+const REGION_VIEW = {
+  'Europe': [-25, 34, 45, 71], 'Asia': [35, -10, 145, 55], 'Africa': [-18, -35, 52, 37],
+  'North America': [-170, 7, -52, 72], 'South America': [-82, -56, -34, 13], 'Oceania': [110, -48, 180, 5]
+};
+function regionD(region) {
+  const v = REGION_VIEW[region];
+  if (region === 'World' || !v) return WORLD_D;
+  return Math.max(1000, haversine(v[1], v[0], v[3], v[2]));
+}
+function weightedPick(items, weights, rnd) {
+  rnd = rnd || Math.random;
+  let total = 0; for (const w of weights) total += w;
+  let r = rnd() * total;
+  for (let i = 0; i < items.length; i++) { r -= weights[i]; if (r < 0) return items[i]; }
+  return items[items.length - 1];
+}
+/* Uniform point on the sphere inside a bbox [w, s, e, n]; w > e means it crosses the antimeridian. */
+function sampleInBox(b, rnd) {
+  rnd = rnd || Math.random;
+  const span = (b[2] - b[0] + 360) % 360 || 360;
+  const lon = ((b[0] + rnd() * span + 540) % 360) - 180;
+  const s = Math.sin(rad(b[1])), n = Math.sin(rad(b[3]));
+  return [lon, deg(Math.asin(s + rnd() * (n - s)))];
+}
+function wrapLng(l) { return ((l + 540) % 360 + 360) % 360 - 180; }
+function nearFrom(results) {
+  const find = (types) => {
+    for (const t of types) for (const r of results || []) for (const c of r.address_components || []) if (c.types && c.types.includes(t)) return c.long_name;
+    return null;
+  };
+  return { place: find(['locality', 'postal_town', 'sublocality', 'administrative_area_level_3']), region: find(['administrative_area_level_1']), country: find(['country']) };
+}
+/*PURE-END*/
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { /* storage unavailable */ } }
+};
+const reduceMq = matchMedia('(prefers-reduced-motion: reduce)');
+const phoneMq = matchMedia('(max-width: 639px)');
+const darkMq = matchMedia('(prefers-color-scheme: dark)');
+const reduced = () => reduceMq.matches;
+const isDark = () => { const t = document.documentElement.getAttribute('data-theme'); return t === 'dark' || (t !== 'light' && darkMq.matches); };
+
+/* ---------------------------------------------------------------- state */
+const state = { screen: 'boot', settings: { region: 'World', movement: 'move', timer: 0 }, round: 0, locs: [], locPromises: [], used: new Set(),
+  results: [], pin: null, timeLeft: null, peek: false, D: WORLD_D, sheet: false, token: 0 };
+const app = $('app');
+let COVERAGE = null, COUNTRIES = [], ready = { data: false, api: false }, apiBroken = false;
+
+function setScreen(s) {
+  state.screen = s; app.dataset.screen = s;
+  if (s !== 'reveal') state.peek = false;
+  syncAttrs();
+}
+function syncAttrs() {
+  if (state.peek) app.setAttribute('data-peek', ''); else app.removeAttribute('data-peek');
+  if (state.sheet) app.setAttribute('data-sheet', ''); else app.removeAttribute('data-sheet');
+  app.dataset.move = state.settings.movement;
+  setTimeout(updateResultH, 0);
+}
+function updateResultH() {
+  const r = $('result'); const hh = r.offsetHeight;
+  app.style.setProperty('--result-h', hh && state.screen === 'reveal' ? hh + 'px' : '45%');
+}
+new ResizeObserver(updateResultH).observe($('result'));
+const totalRounds = () => ROUNDS;
+const runningScore = () => state.results.reduce((a, r) => a + r.pts, 0);
+const curLoc = () => state.locs[state.round];
+
+/* ---------------------------------------------------------------- API key + loader */
+function configKey() {
+  const k = window.GT_CONFIG && window.GT_CONFIG.googleMapsKey;
+  return typeof k === 'string' && k.trim() && !/^YOUR_/i.test(k.trim()) ? k.trim() : '';
+}
+function savedKey() { const k = store.get(KEY_STORE, ''); return typeof k === 'string' ? k.trim() : ''; }
+function activeKey() { return configKey() || savedKey(); }
+function renderKeyUi() {
+  const cfg = !!configKey(), saved = !!savedKey();
+  $('keyEdit').hidden = cfg || saved; $('keyHelp').hidden = cfg || saved;
+  $('keySaved').hidden = cfg || !saved;
+}
+
+/* Google's official dynamic library loader (bootstrap). The key is used only here. */
+function installLoader(key) {
+  ((g) => { var h, a, k, p = 'The Google Maps JavaScript API', c = 'google', l = 'importLibrary', q = '__ib__', m = document, b = window; b = b[c] || (b[c] = {}); var d = b.maps || (b.maps = {}), r = new Set(), e = new URLSearchParams(), u = () => h || (h = new Promise(async (f, n) => { await (a = m.createElement('script')); e.set('libraries', [...r] + ''); for (k in g) e.set(k.replace(/[A-Z]/g, (t) => '_' + t[0].toLowerCase()), g[k]); e.set('callback', c + '.maps.' + q); a.src = `https://maps.${c}apis.com/maps/api/js?` + e; d[q] = f; a.onerror = () => h = n(Error(p + ' could not load.')); a.nonce = m.querySelector('script[nonce]')?.nonce || ''; m.head.append(a); })); d[l] ? console.warn(p + ' only loads once.') : d[l] = (f, ...n) => r.add(f) && u().then(() => d[l](f, ...n)); })({ key: key, v: 'weekly' });
+}
+let apiPromise = null;
+function loadApi() {
+  if (apiPromise) return apiPromise;
+  apiPromise = (async () => {
+    if (!(window.google && google.maps && google.maps.importLibrary)) installLoader(activeKey());
+    const L = google.maps.importLibrary;
+    await Promise.all([L('core'), L('maps'), L('streetView'), L('geometry')]);
+    try { await L('geocoding'); } catch (e) { /* place names fall back to the country list */ }
+    return true;
+  })();
+  apiPromise.catch(() => { apiPromise = null; });
+  return apiPromise;
+}
+
+function showMsg(text, isErr, withReload) {
+  const m = $('startMsg'); m.className = isErr ? 'err' : ''; m.textContent = text;
+  if (withReload) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = 'Reload'; b.style.marginLeft = '12px';
+    b.addEventListener('click', () => location.reload()); m.appendChild(b);
+  }
+}
+/* Unrecoverable problem (bad key, API unreachable): drop to the start screen with a clear message. */
+function fatal(msg, authFail) {
+  state.token++; stopTimer(); showLoading(false); $('vError').hidden = true;
+  if (authFail) apiBroken = true;
+  setScreen('start'); renderKeyUi(); refreshStart();
+  showMsg(msg, true, !authFail);
+  $('startBtn').disabled = true;
+  $('startMsg').scrollIntoView({ block: 'nearest' });
+}
+
+/* ---------------------------------------------------------------- locations */
+let WORLD_FEATS = [];
+const PRETTY = { 'United States of America': 'United States', 'Dem. Rep. Congo': 'DR Congo', 'Bosnia and Herz.': 'Bosnia and Herzegovina', 'Dominican Rep.': 'Dominican Republic',
+  'U.S. Virgin Is.': 'U.S. Virgin Islands', 'Macedonia': 'North Macedonia', 'N. Mariana Is.': 'Northern Mariana Islands', 'Faeroe Is.': 'Faroe Islands', 'eSwatini': 'Eswatini',
+  'Central African Rep.': 'Central African Republic', 'Eq. Guinea': 'Equatorial Guinea', 'S. Sudan': 'South Sudan', 'Solomon Is.': 'Solomon Islands', 'Falkland Is.': 'Falkland Islands' };
+/* Country containing a point, from the bundled Natural Earth outlines (point-in-polygon, bbox pre-check). */
+function countryAt(lon, lat) {
+  for (const f of WORLD_FEATS) {
+    if (!f.bb) f.bb = d3.geoBounds(f);
+    const [[w, s], [e, n]] = f.bb;
+    if (lat < s || lat > n) continue;
+    if (w <= e ? (lon < w || lon > e) : (lon < w && lon > e)) continue;
+    if (d3.geoContains(f, [lon, lat])) return PRETTY[f.properties.name] || f.properties.name;
+  }
+  return null;
+}
+function prepareCountries(cov, topo) {
+  const feats = topojson.feature(topo, topo.objects.countries).features;
+  WORLD_FEATS = feats.filter((f) => f.geometry);
+  const byName = new Map(feats.map((f) => [f.properties.name, f]));
+  const out = [];
+  for (const c of cov.countries) {
+    const f = byName.get(c.name); if (!f || !f.geometry) continue;
+    const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+    const parts = [];
+    for (const coords of polys) {
+      const poly = { type: 'Polygon', coordinates: coords };
+      const bb = d3.geoBounds(poly), cx = (bb[0][0] + bb[1][0]) / 2, cy = (bb[0][1] + bb[1][1]) / 2;
+      if (c.box && !(cx >= c.box[0] && cx <= c.box[2] && cy >= c.box[1] && cy <= c.box[3])) continue;
+      const area = d3.geoArea(poly);
+      if (area > 0) parts.push({ poly, bbox: [bb[0][0], bb[0][1], bb[1][0], bb[1][1]], area });
+    }
+    if (parts.length) out.push({ name: c.name, continent: c.continent, weight: c.weight, parts });
+  }
+  return out;
+}
+const countriesFor = (region) => COUNTRIES.filter((c) => region === 'World' || c.continent === region);
+function randomPoint(c) {
+  const part = weightedPick(c.parts, c.parts.map((p) => p.area));
+  for (let i = 0; i < 300; i++) { const pt = sampleInBox(part.bbox); if (d3.geoContains(part.poly, pt)) return pt; }
+  return null;
+}
+let svService = null;
+const isZero = (e) => /ZERO_RESULTS|NOT_FOUND/.test(String(e && (e.code || e.status || e.message || e)));
+async function findLocation(region, used, token) {
+  if (!svService) svService = new google.maps.StreetViewService();
+  const pool = countriesFor(region);
+  let attempts = 0, cc = null, ccN = 0, hard = 0;
+  while (attempts < MAX_ATTEMPTS) {
+    if (token !== state.token) throw new Error('cancelled');
+    if (!cc || ccN >= PER_COUNTRY) {
+      const prev = cc, others = pool.length > 1 ? pool.filter((c) => c !== prev) : pool;
+      cc = weightedPick(others, others.map((c) => c.weight)); ccN = 0;
+    }
+    ccN++; attempts++;
+    const pt = randomPoint(cc);
+    if (!pt) { ccN = PER_COUNTRY; continue; }
+    try {
+      const res = await svService.getPanorama({ location: { lat: pt[1], lng: pt[0] }, radius: SV_RADIUS,
+        sources: [google.maps.StreetViewSource.GOOGLE], preference: google.maps.StreetViewPreference.NEAREST });
+      hard = 0;
+      const d = res && res.data, l = d && d.location;
+      if (l && l.pano && l.latLng && !used.has(l.pano)) {
+        used.add(l.pano);
+        const link0 = d.links && d.links[0];
+        return { pano: l.pano, lat: l.latLng.lat(), lon: l.latLng.lng(), country: cc.name, desc: (l.description || '').trim(), copyright: d.copyright || '',
+          heading: link0 && isFinite(link0.heading) ? link0.heading : Math.random() * 360, near: null };
+      }
+    } catch (e) {
+      if (isZero(e)) hard = 0; else if (++hard >= 3) throw new Error('api');
+    }
+  }
+  throw new Error('nolocation');
+}
+function ensureLoc(i) {
+  const t = state.token;
+  if (!state.locPromises[i]) {
+    const p = findLocation(state.settings.region, state.used, t).then((l) => { if (t === state.token) state.locs[i] = l; return l; });
+    state.locPromises[i] = p;
+    p.catch(() => { if (t === state.token && state.locPromises[i] === p) delete state.locPromises[i]; });
+  }
+  return state.locPromises[i];
+}
+
+/* ---------------------------------------------------------------- Street View panorama */
+let pano = null, startPov = { heading: 0, pitch: 0 }, startPano = null, navStack = [];
+function panoOptions(mode) {
+  const move = mode === 'move', fixed = mode === 'fixed';
+  return { addressControl: false, showRoadLabels: false, fullscreenControl: false, enableCloseButton: false, imageDateControl: false,
+    motionTracking: false, motionTrackingControl: false, panControl: false, linksControl: move, clickToGo: move,
+    zoomControl: !fixed, scrollwheel: !fixed, disableDoubleClickZoom: fixed,
+    zoomControlOptions: { position: google.maps.ControlPosition.LEFT_CENTER } };
+}
+function povNear(a, b) { return Math.abs(((a.heading - b.heading + 540) % 360) - 180) < 0.5 && Math.abs(a.pitch - b.pitch) < 0.5; }
+function ensurePano() {
+  if (pano) return pano;
+  pano = new google.maps.StreetViewPanorama($('pano'), Object.assign(panoOptions(state.settings.movement), { visible: true }));
+  pano.addListener('pano_changed', onPanoChanged);
+  pano.addListener('position_changed', () => { if (gate && pano.getPano() === gate.id) { gate.changed = true; gateCheck(); } });
+  pano.addListener('status_changed', () => {
+    const s = pano.getStatus();
+    if (s && s !== 'OK' && gate && state.screen === 'round') { closeGate(); showError('Street View could not load.'); }
+    else gateCheck();
+  });
+  const lockView = () => {
+    if (state.settings.movement !== 'fixed' || !startPano || state.screen !== 'round') return;
+    const p = pano.getPov();
+    if (!povNear(p, startPov)) pano.setPov({ heading: startPov.heading, pitch: startPov.pitch });
+    if (pano.getZoom() !== 1) pano.setZoom(1);
+  };
+  pano.addListener('pov_changed', lockView); pano.addListener('zoom_changed', lockView);
+  return pano;
+}
+/* Loading gate: keep the "Loading" plaque up until the pano reports status OK and its position/pano change, plus 400 ms. */
+let gate = null, lastPanoId = null;
+function closeGate() { if (gate) { clearTimeout(gate.timer); clearTimeout(gate.fail); gate = null; } }
+function finishGate() { const g = gate; if (!g) return; closeGate(); g.cb(); }
+function openGate(id, cb) { closeGate(); gate = { id, cb, changed: false, timer: 0, fail: setTimeout(finishGate, 8000) }; }
+function gateCheck() {
+  if (!gate || gate.timer || !pano) return;
+  if (gate.changed && pano.getStatus() === 'OK') gate.timer = setTimeout(finishGate, 400);
+}
+function onPanoChanged() {
+  const id = pano.getPano();
+  if (!id || !startPano) return;
+  if (id !== lastPanoId) {
+    lastPanoId = id;
+    if (state.screen === 'round' && !(gate && gate.id === id)) { showLoading(true); openGate(id, () => showLoading(false)); }
+  }
+  if (gate && gate.id === id) { gate.changed = true; gateCheck(); }
+  if (id === navStack[navStack.length - 1]) return;
+  if (state.settings.movement !== 'move') { pano.setPano(startPano); return; } // no moving outside Move mode
+  navStack.push(id); updateNav();
+}
+/* Controls that would draw over the result panel are switched off outside the round. */
+function panoLock(peek) {
+  if (!pano) return;
+  pano.setOptions({ zoomControl: !!peek && state.settings.movement !== 'fixed', linksControl: false, panControl: false, clickToGo: false });
+}
+function updateNav() { $('undoBtn').disabled = navStack.length < 2; }
+function backToStart() {
+  if (!pano || !startPano) return;
+  navStack = [startPano]; updateNav();
+  pano.setPano(startPano); pano.setPov({ heading: startPov.heading, pitch: startPov.pitch }); pano.setZoom(1);
+}
+function undoStep() {
+  if (!pano || navStack.length < 2) return;
+  navStack.pop(); updateNav();
+  pano.setPano(navStack[navStack.length - 1]);
+}
+function presentPano(loc, onReady) {
+  ensurePano();
+  pano.setOptions(panoOptions(state.settings.movement));
+  startPano = loc.pano; navStack = [loc.pano]; startPov = { heading: loc.heading, pitch: 0 }; updateNav();
+  lastPanoId = loc.pano; openGate(loc.pano, onReady);
+  pano.setPano(loc.pano); pano.setPov({ heading: loc.heading, pitch: 0 }); pano.setZoom(1);
+  gateCheck();
+}
+
+function showLoading(on) { $('loading').hidden = !on; }
+function showError(msg) {
+  showLoading(false); $('vErrorText').textContent = msg; $('vError').hidden = false;
+}
+
+/* ---------------------------------------------------------------- map (one Google map, moved between panels) */
+let map = null, geocoder = null;
+const ov = { guess: null, ans: null, line: null, items: [] };
+const palette = () => isDark()
+  ? { sea: '#1a1a1a', land: '#262626', border: '#4a4a4a', ink: '#eeeeee', ink2: '#aaaaaa', paper: '#111111', road: '#333333', guess: '#ffffff', onGuess: '#111111', actual: '#ff4444', line: '#999999' }
+  : { sea: '#dcdcdc', land: '#f4f4f4', border: '#b5b5b5', ink: '#111111', ink2: '#666666', paper: '#ffffff', road: '#e6e6e6', guess: '#111111', onGuess: '#ffffff', actual: '#dd0000', line: '#777777' };
+function mapStyles() {
+  const c = palette();
+  return [
+    { elementType: 'geometry', stylers: [{ color: c.land }] },
+    { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+    { elementType: 'labels.text.fill', stylers: [{ color: c.ink2 }] },
+    { elementType: 'labels.text.stroke', stylers: [{ color: c.paper }, { weight: 3 }] },
+    { featureType: 'water', elementType: 'geometry', stylers: [{ color: c.sea }] },
+    { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: c.ink2 }] },
+    { featureType: 'administrative', elementType: 'geometry.stroke', stylers: [{ color: c.border }, { weight: 1 }] },
+    { featureType: 'administrative.country', elementType: 'labels.text.fill', stylers: [{ color: c.ink }] },
+    { featureType: 'administrative.locality', elementType: 'labels.text.fill', stylers: [{ color: c.ink }] },
+    { featureType: 'administrative.province', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+    { featureType: 'administrative.land_parcel', stylers: [{ visibility: 'off' }] },
+    { featureType: 'administrative.neighborhood', stylers: [{ visibility: 'off' }] },
+    { featureType: 'road', elementType: 'geometry', stylers: [{ color: c.road }] },
+    { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ visibility: 'off' }] },
+    { featureType: 'road', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+    { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+    { featureType: 'transit', stylers: [{ visibility: 'off' }] }
+  ];
+}
+const svgUrl = (svg) => 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+function pinIcon() {
+  const c = palette();
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="26" height="36" viewBox="0 0 26 36"><path d="M13 34C10 26 3 23 3 13a10 10 0 0 1 20 0c0 10-7 13-10 21z" fill="' + c.guess + '" stroke="' + c.paper + '" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="13" r="3.6" fill="' + c.onGuess + '"/></svg>';
+  return { url: svgUrl(svg), scaledSize: new google.maps.Size(26, 36), anchor: new google.maps.Point(13, 34) };
+}
+function dotIcon() {
+  const c = palette();
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="4.5" fill="' + c.guess + '" stroke="' + c.paper + '" stroke-width="2"/></svg>';
+  return { url: svgUrl(svg), scaledSize: new google.maps.Size(14, 14), anchor: new google.maps.Point(7, 7) };
+}
+function fixIcon(n) {
+  const c = palette(), r = 8, x = 20, y = 20;
+  const cross = 'M' + (x - r - 5) + ' ' + y + 'H' + (x + r + 5) + 'M' + x + ' ' + (y - r - 5) + 'V' + (y + r + 5);
+  const lbl = n ? '<text x="32" y="13" font-family="system-ui, Segoe UI, Roboto, sans-serif" font-size="12" fill="' + c.ink + '" stroke="' + c.paper + '" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">' + n + '</text>' : '';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="40" viewBox="0 0 44 40"><g fill="none"><circle cx="' + x + '" cy="' + y + '" r="' + r + '" stroke="' + c.paper + '" stroke-width="4.5"/><path d="' + cross + '" stroke="' + c.paper + '" stroke-width="4.5"/><circle cx="' + x + '" cy="' + y + '" r="' + r + '" stroke="' + c.actual + '" stroke-width="2"/><path d="' + cross + '" stroke="' + c.actual + '" stroke-width="2"/></g><circle cx="' + x + '" cy="' + y + '" r="1.6" fill="' + c.actual + '"/>' + lbl + '</svg>';
+  return { url: svgUrl(svg), scaledSize: new google.maps.Size(44, 40), anchor: new google.maps.Point(x, y) };
+}
+function lineOptions(w) {
+  const c = palette();
+  return { geodesic: true, strokeOpacity: 0, clickable: false, icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: c.line, strokeWeight: w || 2, scale: 3 }, offset: '0', repeat: '12px' }] };
+}
+function iconFor(m) { const k = m.get('kind'); return k === 'pin' ? pinIcon() : k === 'dot' ? dotIcon() : fixIcon(m.get('n')); }
+function addMarker(pos, kind, n) {
+  const m = new google.maps.Marker({ position: { lat: pos[1], lng: pos[0] }, map, clickable: false, optimized: false, zIndex: kind === 'pin' ? 3 : 2 });
+  m.set('kind', kind); m.set('n', n || 0); m.setIcon(iconFor(m)); return m;
+}
+function ll(p) { return { lat: p[1], lng: p[0] }; }
+function clearOv() {
+  for (const k of ['guess', 'ans', 'line']) { if (ov[k]) ov[k].setMap(null); ov[k] = null; }
+  ov.items.forEach((o) => o.setMap(null)); ov.items = [];
+}
+function restyle() {
+  if (!map) return;
+  map.setOptions({ styles: mapStyles(), backgroundColor: palette().sea });
+  [ov.guess, ov.ans, ...ov.items].forEach((o) => { if (o && o.get && o.get('kind')) o.setIcon(iconFor(o)); });
+  [ov.line, ...ov.items].forEach((o) => { if (o && o.get && !o.get('kind')) o.setOptions(lineOptions(o.get('w'))); });
+}
+darkMq.addEventListener('change', restyle);
+new MutationObserver(restyle).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+function ensureMap() {
+  if (map) return;
+  map = new google.maps.Map($('gmap'), {
+    center: { lat: 25, lng: 10 }, zoom: 1, minZoom: 1, disableDefaultUI: true, zoomControl: true, clickableIcons: false,
+    gestureHandling: 'greedy', draggableCursor: 'crosshair', keyboardShortcuts: false, mapTypeId: 'roadmap',
+    restriction: { latLngBounds: { north: 85, south: -85, west: -180, east: 180 }, strictBounds: false },
+    styles: mapStyles(), backgroundColor: palette().sea
+  });
+  map.addListener('click', (e) => {
+    if (state.screen !== 'round' || !e.latLng) return;
+    onPick([wrapLng(e.latLng.lng()), clamp(e.latLng.lat(), -85, 85)]);
+  });
+  geocoder = google.maps.Geocoder ? new google.maps.Geocoder() : null;
+  const ro = new ResizeObserver(() => { if (!map) return; google.maps.event.trigger(map, 'resize'); if (view.fn) scheduleView(); });
+  ro.observe($('mapBox')); ro.observe($('sumMap'));
+  // the player took over the map: stop re-applying the programmatic view on resize
+  const release = () => { view.fn = null; view.token++; };
+  $('gmap').addEventListener('pointerdown', release); $('gmap').addEventListener('wheel', release, { passive: true });
+}
+function mountMap(parent) {
+  const el = $('gmap');
+  if (el.parentNode !== parent) parent.appendChild(el);
+  google.maps.event.trigger(map, 'resize');
+}
+/* Programmatic view (home / reveal fit / summary fit). Applied only once the container size has been stable for a few
+   frames (panel moves, expand transitions and the pop animation all change it), and re-applied if it changes again. */
+const view = { fn: null, token: 0 };
+function setView(fn) { view.fn = fn; scheduleView(); }
+function scheduleView() {
+  const tok = ++view.token, el = $('gmap'), t0 = performance.now();
+  let last = '', same = 0;
+  const tick = () => {
+    if (tok !== view.token || !view.fn) return;
+    const w = el.clientWidth, h = el.clientHeight, sz = w + 'x' + h;
+    if (w > 0 && h > 0 && sz === last) same++; else { same = 0; last = sz; }
+    if (same >= 5 && performance.now() - t0 >= 380) {
+      google.maps.event.trigger(map, 'resize');
+      requestAnimationFrame(() => setTimeout(() => { if (tok === view.token && view.fn) view.fn(); }, 30));
+    } else setTimeout(tick, 32);
+  };
+  setTimeout(tick, 32);
+}
+/* Zoom first, then centre: with the world-bounds restriction a tall container at zoom 1 clamps the latitude of any centre set before the zoom. */
+function cameraTo(c, z) { if (map.moveCamera) map.moveCamera({ center: c, zoom: z }); else { map.setZoom(z); map.setCenter(c); } }
+function fitTo(points, o) {
+  o = o || {};
+  const b = new google.maps.LatLngBounds();
+  points.forEach((p) => b.extend(ll(p)));
+  const el = $('gmap'), pad = o.pad != null ? o.pad : clamp(Math.min(el.clientWidth, el.clientHeight) * 0.16, 40, 110);
+  map.fitBounds(b, { top: pad, right: pad, bottom: pad, left: pad });
+  const cap = o.maxZoom || 16;
+  google.maps.event.addListenerOnce(map, 'idle', () => {
+    if (map.getZoom() > cap) map.setZoom(cap);
+    const bb = map.getBounds();
+    if (o.retry !== false && bb && map.getZoom() > 1 && !points.every((p) => bb.contains(ll(p)))) fitTo(points, Object.assign({}, o, { retry: false })); // safety net
+  });
+}
+function arcPoints(a, b) {
+  const S = google.maps.geometry.spherical, A = new google.maps.LatLng(a[1], a[0]), B = new google.maps.LatLng(b[1], b[0]);
+  return [0.25, 0.5, 0.75].map((f) => { const p = S.interpolate(A, B, f); return [p.lng(), p.lat()]; });
+}
+function homeView() {
+  const r = state.settings.region, v = REGION_VIEW[r];
+  map.setOptions({ draggableCursor: 'crosshair' });
+  setView(() => {
+    if (v) { const b = new google.maps.LatLngBounds({ lat: v[1], lng: v[0] }, { lat: v[3], lng: v[2] }); map.fitBounds(b, 0); }
+    else { map.setCenter({ lat: 25, lng: 10 }); map.setZoom(1); }
+  });
+}
+
+/* ---------------------------------------------------------------- timer */
+let timerId = 0, deadline = 0;
+function stopTimer() { clearInterval(timerId); timerId = 0; }
+function renderTimer() {
+  const t = $('hudTimer'), on = state.settings.timer > 0 && state.screen === 'round';
+  t.hidden = !on; if (!on) return;
+  const left = state.timeLeft == null ? state.settings.timer : state.timeLeft;
+  t.textContent = fmtTimer(left); t.classList.toggle('low', left <= 10);
+}
+function startTimer(sec) {
+  stopTimer(); if (!state.settings.timer) return;
+  deadline = performance.now() + sec * 1000; state.timeLeft = sec; renderTimer();
+  timerId = setInterval(() => {
+    const left = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+    state.timeLeft = left; renderTimer();
+    if (left <= 0) { stopTimer(); if (state.screen === 'round') finishRound(true); }
+  }, 200);
+}
+
+/* ---------------------------------------------------------------- game flow */
+function renderHud() {
+  $('hudRound').textContent = (state.round + 1) + '/' + totalRounds();
+  $('hudScore').textContent = nf.format(runningScore());
+  renderTimer();
+}
+function startGame() {
+  if (!ready.data || !ready.api || apiBroken) return;
+  state.token++;
+  state.round = 0; state.locs = []; state.locPromises = []; state.used = new Set(); state.results = []; state.pin = null;
+  state.D = regionD(state.settings.region);
+  store.set('gt.sv.settings', state.settings);
+  beginRound();
+}
+function beginRound() {
+  stopTimer();
+  state.peek = false; state.sheet = false; state.pin = null; state.timeLeft = null;
+  setScreen('round'); renderHud(); updateGuessUi();
+  $('vError').hidden = true; showLoading(true);
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const t = state.token, i = state.round;
+  try { ensureMap(); mountMap($('mapBox')); clearOv(); homeView(); }
+  catch (e) { fatal('Could not start Google Maps.', false); return; }
+  collapseMap();
+  ensureLoc(i).then((loc) => {
+    if (t !== state.token || state.screen !== 'round' || state.round !== i) return;
+    showLoading(true);
+    try {
+      presentPano(loc, () => {
+        if (t !== state.token || state.screen !== 'round' || state.round !== i) return;
+        showLoading(false);
+        if (state.settings.timer) startTimer(state.settings.timer);
+        if (i + 1 < ROUNDS) ensureLoc(i + 1); // prefetch the next location while this one is played
+      });
+    } catch (e) { showError('Street View failed to start.'); }
+  }, (err) => {
+    if (t !== state.token) return;
+    const m = String(err && err.message);
+    showError(m === 'api'
+      ? 'Street View requests failed. Check the API key allows ' + SITE + '*'
+      : 'No Street View found.');
+  });
+}
+function retryRound() {
+  delete state.locPromises[state.round]; delete state.locs[state.round];
+  beginRound();
+}
+function updateGuessUi() {
+  const has = !!state.pin;
+  $('guessBtn').disabled = !has;
+  $('mapFab').classList.toggle('has-pin', has);
+}
+function onPick(p) {
+  if (state.screen !== 'round') return;
+  state.pin = { lat: p[1], lon: p[0] };
+  if (!ov.guess) ov.guess = addMarker(p, 'pin'); else ov.guess.setPosition(ll(p));
+  updateGuessUi();
+}
+function finishRound(timedOut) {
+  if (state.screen !== 'round' || !curLoc()) return;
+  stopTimer(); closeGate(); showLoading(false);
+  const loc = curLoc(), pin = state.pin;
+  loc.country = countryAt(loc.lon, loc.lat) || loc.country;
+  let dist = null, pts = 0;
+  if (pin) { dist = haversine(pin.lat, pin.lon, loc.lat, loc.lon); pts = scorePoints(dist, state.D); }
+  state.results.push({ pano: loc.pano, guess: pin ? [pin.lat, pin.lon] : null, dist, pts, timedOut: !!timedOut });
+  state.pin = null; state.sheet = false;
+  setScreen('reveal'); renderHud();
+  renderReveal(true);
+}
+function uniqParts(arr) {
+  const out = [];
+  for (const p of arr) {
+    if (!p) continue; const l = p.toLowerCase();
+    if (out.some((q) => q.toLowerCase() === l || (l.length > 3 && q.toLowerCase().includes(l)))) continue;
+    out.push(p);
+  }
+  return out;
+}
+/* Place line: geocoder result if available, else the panorama's own description plus the country from point-in-polygon. */
+function placeText(loc) {
+  const parts = uniqParts([loc.place || loc.desc, loc.region, loc.country]);
+  return parts.length ? 'Near ' + parts.join(', ') : '';
+}
+let geoDead = false;
+try { geoDead = sessionStorage.getItem('gt.sv.geoDead') === '1'; } catch (e) { /* storage unavailable */ }
+function reverseGeocode(loc) {
+  if (loc.near || loc.nearTried || geoDead || !geocoder) return Promise.resolve();
+  loc.nearTried = true;
+  return geocoder.geocode({ location: { lat: loc.lat, lng: loc.lon } }).then((res) => {
+    const n = nearFrom(res && res.results);
+    if (n.place || n.region || n.country) { loc.place = n.place; loc.region = n.region; loc.country = n.country || loc.country; loc.near = true; }
+  }).catch((e) => {
+    // Geocoding API not enabled (or denied): stop calling it for this session; the description + country line is used instead.
+    if (/REQUEST_DENIED|not activated|not authorized/i.test(String(e && (e.code || e.message || e)))) {
+      geoDead = true; try { sessionStorage.setItem('gt.sv.geoDead', '1'); } catch (e2) { /* storage unavailable */ }
+    }
+  });
+}
+function renderReveal(animate) {
+  const i = state.round, r = state.results[i], loc = state.locs[i];
+  $('hudTimer').hidden = true;
+  $('rPts').textContent = nf.format(r.pts);
+  $('rDist').textContent = r.dist == null ? 'No guess' : fmtDist(r.dist).main;
+  panoLock(false);
+  const cr = $('rCredit'); cr.textContent = 'Imagery © Google';
+  if (loc.copyright && !/^\W*google\W*$/i.test(loc.copyright)) cr.appendChild(document.createTextNode(' · ' + loc.copyright.replace(/^©\s*/, '© ')));
+  $('nextBtn').textContent = i + 1 >= totalRounds() ? 'Results' : 'Next';
+  $('next2Btn').textContent = $('nextBtn').textContent;
+  $('pkPts').textContent = nf.format(r.pts);
+  syncAttrs();
+
+  mountMap($('mapBox')); clearOv();
+  map.setOptions({ draggableCursor: 'grab' });
+  const ans = [loc.lon, loc.lat], g = r.guess ? [r.guess[1], r.guess[0]] : null;
+  ov.ans = addMarker(ans, 'fix');
+  if (g) ov.guess = addMarker(g, 'pin');
+  const far = g && r.dist >= 0.025;
+  if (far) {
+    ov.line = new google.maps.Polyline(Object.assign(lineOptions(2), { map, path: [ll(g), ll(g)] }));
+    const A = new google.maps.LatLng(g[1], g[0]), B = new google.maps.LatLng(ans[1], ans[0]);
+    ov.line.setPath([A, B]);
+  }
+  setView(() => {
+    if (state.screen !== 'reveal' || state.round !== i) return;
+    if (far) fitTo([g, ans].concat(arcPoints(g, ans)), { maxZoom: 14 });
+    else cameraTo(ll(ans), 14);
+  });
+  if (!state.peek) $('nextBtn').focus({ preventScroll: true });
+}
+function nextRound() {
+  if (state.screen !== 'reveal') return;
+  if (state.round + 1 >= totalRounds()) showSummary(); else { state.round++; beginRound(); }
+}
+function setPeek(on) { state.peek = on; panoLock(on); syncAttrs(); if (on) $('backBtn').focus({ preventScroll: true }); else { setTimeout(() => map && google.maps.event.trigger(map, 'resize'), 30); $('nextBtn').focus({ preventScroll: true }); } }
+
+const MOVE_LABEL = { move: 'Move', look: 'Look', fixed: 'Fixed' };
+function bestKey() { return 'gt.sv.best.' + state.settings.region + '.' + state.settings.movement + '.' + state.settings.timer; }
+function timerLabel(t) { return t ? t + ' s' : 'No timer'; }
+function modeLabel() { return state.settings.region + ' · ' + MOVE_LABEL[state.settings.movement] + ' · ' + timerLabel(state.settings.timer); }
+function showSummary() {
+  stopTimer(); closeGate(); showLoading(false); $('vError').hidden = true; panoLock(false);
+  setScreen('summary');
+  $('sTotal').textContent = nf.format(runningScore());
+  const rows = $('sRows'); rows.textContent = '';
+  const mk = (cls, txt) => { const s = document.createElement('span'); s.className = cls; s.textContent = txt; return s; };
+  state.results.forEach((r, i) => {
+    const li = document.createElement('li'); li.className = 'row';
+    li.appendChild(mk('n', String(i + 1)));
+    li.appendChild(mk('d', r.dist == null ? '-' : fmtDist(r.dist).main));
+    li.appendChild(mk('p', nf.format(r.pts)));
+    rows.appendChild(li);
+  });
+  $('copyFallback').hidden = true; $('copyMsg').textContent = '';
+
+  mountMap($('sumMap')); clearOv();
+  map.setOptions({ draggableCursor: 'grab' });
+  const all = [];
+  state.results.forEach((r, i) => {
+    const loc = state.locs[i], ans = [loc.lon, loc.lat], g = r.guess ? [r.guess[1], r.guess[0]] : null;
+    all.push(ans);
+    if (g) {
+      all.push(g);
+      const line = new google.maps.Polyline(Object.assign(lineOptions(1.6), { map, path: [ll(g), ll(ans)] })); line.set('w', 1.6); ov.items.push(line);
+      if (haversine(g[1], g[0], ans[1], ans[0]) > 1) arcPoints(g, ans).forEach((p) => all.push(p));
+      ov.items.push(addMarker(g, 'dot'));
+    }
+    ov.items.push(addMarker(ans, 'fix', i + 1));
+  });
+  setView(() => { if (state.screen === 'summary') fitTo(all, { maxZoom: 8, pad: 50 }); });
+  $('againBtn').focus({ preventScroll: true });
+}
+function resultText() {
+  const n = totalRounds();
+  return state.results.map((r) => nf.format(r.pts)).join(' · ') + '\nTotal ' + nf.format(runningScore()) + ' / ' + nf.format(n * MAX_PTS);
+}
+function copyResult() {
+  const text = resultText(), ta = $('copyText');
+  const fallback = () => { ta.value = text; $('copyFallback').hidden = false; ta.focus(); ta.select(); $('copyMsg').textContent = 'Press Ctrl+C.'; };
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard');
+    navigator.clipboard.writeText(text).then(() => { $('copyMsg').textContent = 'Copied'; $('copyFallback').hidden = true; }, fallback);
+  } catch (e) { fallback(); }
+}
+function toStart() {
+  state.token++; stopTimer(); closeGate(); showLoading(false); $('vError').hidden = true;
+  setScreen('start'); refreshStart(); showStartBg();
+}
+function showStartBg() {}
+
+/* ---------------------------------------------------------------- map panel behaviour */
+const guessEl = $('guess');
+let pinned = false, hovering = false, focused = false, kbOpen = false, collapseT = 0;
+function applyExpanded() { guessEl.classList.toggle('expanded', !phoneMq.matches && state.screen === 'round' && (pinned || hovering || focused || kbOpen)); }
+function collapseMap() { kbOpen = false; hovering = guessEl.matches(':hover'); applyExpanded(); }
+guessEl.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { clearTimeout(collapseT); hovering = true; applyExpanded(); } });
+guessEl.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !hovering) { clearTimeout(collapseT); hovering = true; applyExpanded(); } });
+guessEl.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { clearTimeout(collapseT); collapseT = setTimeout(() => { hovering = false; applyExpanded(); }, 300); } });
+guessEl.addEventListener('focusin', () => { focused = true; applyExpanded(); });
+guessEl.addEventListener('focusout', (e) => { if (!guessEl.contains(e.relatedTarget)) { focused = false; applyExpanded(); } });
+$('mapPin').addEventListener('click', () => { pinned = !pinned; $('mapPin').setAttribute('aria-pressed', String(pinned)); $('mapPin').textContent = pinned ? 'Pinned open' : 'Keep open'; applyExpanded(); });
+function setSheet(on) { state.sheet = on; syncAttrs(); if (on) { setTimeout(() => map && google.maps.event.trigger(map, 'resize'), 50); $('sheetClose').focus({ preventScroll: true }); } else if (document.activeElement && guessEl.contains(document.activeElement)) document.activeElement.blur(); }
+$('mapFab').addEventListener('click', () => setSheet(true));
+$('sheetClose').addEventListener('click', () => setSheet(false));
+phoneMq.addEventListener('change', () => { state.sheet = false; syncAttrs(); applyExpanded(); setTimeout(() => map && google.maps.event.trigger(map, 'resize'), 50); });
+
+/* ---------------------------------------------------------------- start screen */
+const TIMERS = [[0, 'No timer'], [120, '120 s'], [60, '60 s'], [30, '30 s']];
+const MOVES = [['move', 'Move'], ['look', 'Look'], ['fixed', 'Fixed']];
+const CONTINENTS = ['Europe', 'Asia', 'Africa', 'North America', 'South America', 'Oceania'];
+function availableRegions() {
+  const counts = {}; COUNTRIES.forEach((c) => { counts[c.continent] = (counts[c.continent] || 0) + 1; });
+  return [['World', COUNTRIES.length]].concat(CONTINENTS.filter((c) => counts[c] > 0).map((c) => [c, counts[c]]));
+}
+function chip(group, value, label, checked, extra) {
+  const l = document.createElement('label'); l.className = 'opt';
+  const i = document.createElement('input'); i.type = 'radio'; i.name = group; i.value = String(value);
+  i.id = group + '-' + String(value).toLowerCase().replace(/[^a-z0-9]+/g, '-'); i.checked = checked;
+  const s = document.createElement('span'); s.textContent = label;
+  if (extra) { const sm = document.createElement('small'); sm.textContent = extra; s.appendChild(sm); }
+  l.appendChild(i); l.appendChild(s); return l;
+}
+function refreshStart() {
+  const regs = availableRegions();
+  if (!regs.some((r) => r[0] === state.settings.region)) state.settings.region = 'World';
+  const rc = $('regionChips'); rc.textContent = '';
+  regs.forEach(([r, n]) => rc.appendChild(chip('region', r, r, r === state.settings.region)));
+  const mc = $('moveChips'); mc.textContent = '';
+  MOVES.forEach(([m, l]) => mc.appendChild(chip('move', m, l, m === state.settings.movement)));
+  const tc = $('timerChips'); tc.textContent = '';
+  TIMERS.forEach(([t, l]) => tc.appendChild(chip('timer', t, l, t === state.settings.timer)));
+  syncAttrs();
+}
+function readSettings() {
+  const r = document.querySelector('input[name="region"]:checked'), m = document.querySelector('input[name="move"]:checked'), t = document.querySelector('input[name="timer"]:checked');
+  if (r) state.settings.region = r.value; if (m) state.settings.movement = m.value; if (t) state.settings.timer = Number(t.value);
+}
+$('settings').addEventListener('change', () => { readSettings(); syncAttrs(); });
+$('settings').addEventListener('submit', (e) => { e.preventDefault(); readSettings(); startGame(); });
+
+/* key field */
+function saveKey() {
+  const inp = $('keyInput'), v = inp.value.trim();
+  if (!v) { showMsg('Enter a key.', true); return; }
+  store.set(KEY_STORE, v); inp.value = '';
+  renderKeyUi(); connect();
+}
+$('keySave').addEventListener('click', saveKey);
+$('keyInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveKey(); } });
+$('keyForget').addEventListener('click', (e) => { e.preventDefault(); store.del(KEY_STORE); location.reload(); });
+
+/* ---------------------------------------------------------------- events */
+$('guessBtn').addEventListener('click', () => { if (state.pin) finishRound(false); });
+$('nextBtn').addEventListener('click', nextRound);
+$('next2Btn').addEventListener('click', nextRound);
+$('peekBtn').addEventListener('click', () => setPeek(true));
+$('backBtn').addEventListener('click', () => setPeek(false));
+$('retryBtn').addEventListener('click', retryRound);
+$('backStartBtn').addEventListener('click', backToStart);
+$('undoBtn').addEventListener('click', undoStep);
+$('againBtn').addEventListener('click', startGame);
+$('changeBtn').addEventListener('click', toStart);
+$('copyBtn').addEventListener('click', copyResult);
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = e.target && e.target.closest ? e.target.closest('button,a,input,select,textarea,[contenteditable]') : null;
+  if (e.key === 'Escape') {
+    if (state.sheet) setSheet(false); else if (state.screen === 'reveal' && state.peek) setPeek(false);
+    else { pinned = false; $('mapPin').setAttribute('aria-pressed', 'false'); $('mapPin').textContent = 'Keep open'; collapseMap(); }
+    return;
+  }
+  if (tag) return;
+  if (e.key === ' ' || e.key === 'Enter') {
+    if (state.screen === 'round' && state.pin) { e.preventDefault(); finishRound(false); }
+    else if (state.screen === 'reveal') { e.preventDefault(); nextRound(); }
+  } else if ((e.key === 'm' || e.key === 'M') && state.screen === 'round') {
+    if (phoneMq.matches) setSheet(!state.sheet); else { kbOpen = !kbOpen; applyExpanded(); }
+  }
+});
+
+/* ---------------------------------------------------------------- boot */
+async function getJSON(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }
+function updateStartBtn() { $('startBtn').disabled = !(ready.data && ready.api) || apiBroken; }
+async function connect() {
+  if (!activeKey()) { showMsg('', false); return; }
+  if (ready.api) return;
+  showMsg('', false);
+  try { await loadApi(); }
+  catch (e) { showMsg('Could not reach Google Maps.', true, true); return; }
+  ready.api = true; apiBroken = false;
+  if (!apiBroken) showMsg('', false);
+  updateStartBtn();
+}
+async function start() {
+  const saved = store.get('gt.sv.settings', null);
+  if (saved && typeof saved === 'object') {
+    state.settings.region = saved.region || 'World';
+    state.settings.movement = MOVE_LABEL[saved.movement] ? saved.movement : 'move';
+    state.settings.timer = Number(saved.timer) || 0;
+  }
+  setScreen('boot'); $('startBtn').disabled = true; renderKeyUi();
+  try {
+    if (typeof d3 === 'undefined' || typeof topojson === 'undefined') throw new Error('libs');
+    const [cov, topo] = await Promise.all([getJSON('data/sv-coverage.json'), getJSON('data/countries-50m.json')]);
+    COVERAGE = cov; COUNTRIES = prepareCountries(cov, topo);
+    if (!COUNTRIES.length) throw new Error('empty');
+  } catch (e) {
+    showMsg('Game data did not load.', true, true);
+    return;
+  }
+  ready.data = true;
+  setScreen('start'); refreshStart(); showStartBg();
+  connect();
+  updateStartBtn();
+}
+start();
+})();
+</script>
+</body>
+</html>
